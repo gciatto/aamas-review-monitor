@@ -472,7 +472,9 @@ its `Title:`, and takes the email templates' placeholders. `reviewers-late` tell
 late reviewers that their review is due; `reviewers-overdue` tells them, past the deadline, that
 it is overdue and asks them to confirm whether, and by when, they can submit it;
 `reviewers-scores` asks all reviewers of a paper whose ratings diverge to read each other's
-reviews and reconsider their scores. A paper with no nameable late reviewer is skipped. Add your own next to them. The two about poor reviews
+reviews and reconsider their scores; `reviewers-discussion` asks the reviewers and the SPC of a
+paper with a quiet discussion to start it; `reviewers-acknowledgement` reminds all reviewers of a
+paper with acknowledgements missing of the mandatory post-rebuttal acknowledgement. A paper with no nameable late reviewer is skipped. Add your own next to them. The two about poor reviews
 (`Codes: poor_review`) are offered in the Reviews tab, and `comment --template` judges the
 reviews for them (cached embeddings, else the rules alone); the `review-authors` reader posts one comment per review, replying to it.
 

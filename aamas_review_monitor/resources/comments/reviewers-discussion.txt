@@ -1,0 +1,31 @@
+Name: Discussion not started
+Description: To all reviewers and the SPC of each paper whose discussion is quiet
+Codes: quiet_discussion, no_discussion
+Readers: reviewers, spcs
+Title: Discussion of paper $paper
+---
+Dear reviewers, dear SPC,
+
+The reviewer discussion opened on $discussion_start, and according to the Senior Area Chair's
+automatic checks, this paper's discussion has __not started yet__, or not all of you have
+joined it.
+
+Please
+- __read the authors' rebuttal__, if one was submitted, and each other's reviews;
+- __discuss here__ the points on which your assessments differ, and any question the rebuttal
+  raises or answers;
+- __update or confirm__ your review and your score accordingly.
+
+SPC: please lead the discussion, pointing the reviewers to the points to settle.
+
+Please __reply by posting an Official Comment on OpenReview__, readable by the reviewing
+committee only (never by the authors), not by answering the notification email: replies to
+that email reach the Program Chairs, not us.
+
+The checks may lag behind OpenReview: if the discussion is already under way, please ignore
+this comment.
+
+Thank you for your work for AAMAS.
+
+Best regards,
+Your Senior Area Chair

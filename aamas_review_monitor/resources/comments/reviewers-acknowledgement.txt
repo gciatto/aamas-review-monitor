@@ -1,0 +1,26 @@
+Name: Rebuttal acknowledgement
+Description: To all reviewers and the SPC of each paper with acknowledgements missing
+Codes: missing_acknowledgement
+Readers: reviewers, spcs
+Title: Mandatory rebuttal acknowledgement for paper $paper
+---
+Dear reviewers,
+
+Every reviewer must complete the __mandatory post-rebuttal acknowledgement__ on OpenReview by
+__$deadline_acknowledgements__: the dedicated field confirming that you checked whether the
+authors submitted a rebuttal and, if so, that you read it. It is required __even when no
+rebuttal was submitted__, and reviews without it will be considered __incomplete__.
+
+According to the Senior Area Chair's automatic checks, some of you have not completed it yet
+for this paper. If you have already done so, please ignore this comment: the checks may lag
+behind OpenReview.
+
+If you have questions, please __reply by posting an Official Comment on OpenReview__, not by
+answering the notification email: replies to that email reach the Program Chairs, not us.
+
+SPC: please make sure every reviewer of this paper completes the acknowledgement in time.
+
+Thank you for your work for AAMAS.
+
+Best regards,
+Your Senior Area Chair
