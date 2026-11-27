@@ -1,0 +1,34 @@
+Name: Undiscussed disagreement
+Description: To all reviewers and the SPC of each paper whose ratings diverge and no reviewer has commented
+Codes: no_discussion
+Readers: reviewers, spcs
+Title: Diverging assessments of paper $paper: please discuss
+---
+Dear reviewers, dear SPC,
+
+The ratings given to this paper __diverge considerably__, and according to the Senior Area
+Chair's automatic checks, __no reviewer has commented__ since the discussion opened on
+$discussion_start.
+
+A disagreement like this cannot be settled by averaging the ratings, so we need your views.
+Please
+- __read each other's reviews__ and the authors' rebuttal, if one was submitted;
+- __explain here__ the points on which your assessment differs from the others', and whether
+  the rebuttal answers them;
+- either __update__ your review and score, or __confirm__ them explicitly, with your reasons.
+
+SPC: please lead this discussion, pointing the reviewers to the main points of disagreement,
+so that the meta-review can explain how they were weighed.
+
+Please __reply by posting an Official Comment on OpenReview__, readable by the reviewing
+committee only (never by the authors), not by answering the notification email: replies to
+that email reach the Program Chairs, not us. The discussion should conclude before the
+acknowledgement deadline on $deadline_acknowledgements.
+
+The checks may lag behind OpenReview: if the discussion is already under way, please ignore
+this comment.
+
+Thank you for your work for AAMAS.
+
+Best regards,
+Your Senior Area Chair

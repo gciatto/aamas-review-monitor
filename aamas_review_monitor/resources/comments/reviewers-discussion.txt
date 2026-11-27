@@ -1,6 +1,6 @@
 Name: Discussion not started
 Description: To all reviewers and the SPC of each paper whose discussion is quiet
-Codes: quiet_discussion, no_discussion
+Codes: quiet_discussion
 Readers: reviewers, spcs
 Title: Discussion of paper $paper
 ---
