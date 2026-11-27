@@ -80,10 +80,12 @@ Defaults follow the AAMAS 2027 timeline: 50% of reviews by 26 Oct, all by 13 Nov
 | Discussion going | 🟡 from 2 days after the discussion start, no comment since then from the SPC, or from any reviewer; 🔴 from neither, from 2 days before the acknowledgement deadline |
 | Discussion within the expected length | 🟡 more comments than one per reviewer plus one per SPC |
 | Comments to the SAC answered | 🟡 a comment readable by the SACs but not by reviewers or authors, with no SAC comment replying to it |
-| Rebuttal acknowledged | 🟡 reviewers who neither updated their review nor commented since the rebuttal, from 2 days before 3 Dec; 🔴 after |
+| Discussion hidden from the authors | 🔴 a comment by a reviewer, SPC or SAC readable by the authors or the public |
+| Rebuttal acknowledged | 🟡 reviewers without the mandatory acknowledgement (also due without a rebuttal), from 2 days before 3 Dec; 🔴 after. Reads the `field_acknowledgement` review field once any reviewer of your papers has filled it; until then, reviewers who neither updated their review nor commented after 24 Nov (or a later rebuttal edit) |
 | SPC active in the discussion | 🟡 an SPC silent on all of your papers for 7 days during the discussion |
 | Meta-review on schedule | 🔴 no meta-review in the last 2 days before 9 Dec, and after |
 | Meta-review long enough | 🟡 a meta-review under 80 words |
+| Meta-review considers the rebuttal | 🟡 a rebuttal was submitted and the meta-review never mentions it ("rebuttal", "authors' response", ...) |
 | Proceedings and Findings recommendations given | 🟡 either recommendation missing |
 | Meta-review in line with the ratings | 🟡 "Strong Accept" for a paper in your bottom quarter by mean rating, "Reject" for one in your top quarter |
 | Findings recommendation respects the authors' choice | 🟡 Findings acceptance recommended although the authors opted out |

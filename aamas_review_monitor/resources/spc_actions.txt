@@ -18,10 +18,12 @@ no_discussion: please start the discussion, asking the reviewers to address thei
 quiet_discussion: please open the discussion with a comment to the reviewers, pointing them to the rebuttal and to the points to settle, and follow it until it reaches a conclusion.
 long_discussion: please check whether the discussion is stuck, and steer it towards a conclusion.
 unanswered_comment: none on your side; I will reply to the comment myself.
-missing_acknowledgement: please remind these reviewers to acknowledge the authors' rebuttal, by updating their review or commenting.
+comment_to_authors: please restrict the flagged comments' readers to the reviewing committee (edit them on OpenReview), excluding the authors and the public.
+missing_acknowledgement: please remind these reviewers to complete the mandatory post-rebuttal acknowledgement on OpenReview by $deadline_acknowledgements, also when no rebuttal was submitted: reviews without it count as incomplete.
 inactive_spc: please join the discussions of your papers, even with a short note to the reviewers.
 missing_meta_review: please write and submit the meta-review by $deadline_meta_reviews, 23:59 GMT: this deadline will not be extended.
 short_meta_review: please expand the meta-review so that it summarises the reviews and the discussion.
+meta_review_rebuttal: please make sure the meta-review says how the authors' rebuttal was considered.
 missing_recommendation: please fill in both the Proceedings and the Findings recommendations.
 meta_vs_ratings: please make sure the meta-review explains why the recommendation departs from the ratings.
 findings_consistency: please revise the Findings recommendation: the authors opted out of Findings.

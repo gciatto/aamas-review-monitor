@@ -14,6 +14,9 @@ from typing import Any
 
 from aamas_review_monitor import logger, markers
 
+# how a meta-review refers to the authors' rebuttal
+RE_REBUTTAL = re.compile(r"rebuttal|\bauthors?'?\s+(response|reply|replies|feedback)", re.I)
+
 
 def _score(value: Any) -> int | None:
     # OpenReview scores are ints or strings like "6: marginally above threshold"
@@ -142,6 +145,11 @@ def _to_sac(record: dict, comment: dict) -> bool:
     return prefix + names["senior_area_chairs"] in readers and not hidden & set(readers)
 
 
+def _to_authors(record: dict, comment: dict) -> bool:
+    """Whether the authors or the public can read a comment."""
+    return bool({"everyone", record["prefix"] + "Authors"} & set(comment.get("readers") or []))
+
+
 def summarize(record: dict, config: dict) -> dict:
     def text(content: dict) -> str:
         return " ".join(f["value"] for f in content.values() if isinstance(f.get("value"), str))
@@ -149,7 +157,8 @@ def summarize(record: dict, config: dict) -> dict:
     meta = replies(record, "meta_review")
     comments = replies(record, "Official_Comment")
     by_sac = {r.get("replyto") for r in comments if _role(record, r["signatures"][0]) == "sac"}
-    rebuttals = [_date(r, "cdate", "tcdate") for r in replies(record, "Rebuttal")]
+    # authors may edit rebuttals until the deadline: the last edit counts
+    rebuttals = [_date(r, "tmdate", "mdate", "cdate") for r in replies(record, "Rebuttal")]
     venueid = str(_value(record["content"], "venueid") or "")
     return {
         "number": record["number"],
@@ -177,6 +186,8 @@ def summarize(record: dict, config: dict) -> dict:
                 # only entries of the fixed lists in resources/, never review text
                 "phrases": markers.phrases(text(r["content"])),
                 "markers": markers.words(text(r["content"]))[0],
+                # the mandatory post-rebuttal acknowledgement
+                "acknowledged": bool(_value(r["content"], config["field_acknowledgement"])),
             }
             for r in replies(record, "review")
         ],
@@ -185,6 +196,7 @@ def summarize(record: dict, config: dict) -> dict:
             "words": _words(meta[0]["content"]),
             "proceedings": _value(meta[0]["content"], config["field_meta_proceedings"]),
             "findings": _value(meta[0]["content"], config["field_meta_findings"]),
+            "mentions_rebuttal": bool(RE_REBUTTAL.search(text(meta[0]["content"]))),
         }
         if meta
         else None,
@@ -198,10 +210,13 @@ def summarize(record: dict, config: dict) -> dict:
                 "unanswered": _role(record, r["signatures"][0]) != "sac"
                 and _to_sac(record, r)
                 and r.get("id") not in by_sac,
+                # discussions must stay within the reviewing committee
+                "to_authors": _role(record, r["signatures"][0]) in ("reviewer", "spc", "sac")
+                and _to_authors(record, r),
             }
             for r in comments
         ],
-        "rebuttal": min((d for d in rebuttals if d), default=None),
+        "rebuttal": max((d for d in rebuttals if d), default=None),
     }
 
 

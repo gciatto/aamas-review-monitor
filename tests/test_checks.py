@@ -38,6 +38,13 @@ def paper(number=1, spcs=("~SPC_One1",), reviews=3, ratings=(6, 6, 7), words=400
     } | extra
 
 
+def acked(p):
+    """The paper with every review acknowledged, as the acknowledgement field would say."""
+    for r in p["reviews"]:
+        r["acknowledged"] = True
+    return p
+
+
 def ctx(today, *papers):
     return Context(CONFIG, date.fromisoformat(today), list(papers))
 
@@ -126,19 +133,20 @@ def test_recycled_reviews_and_low_confidence():
 
 
 def test_quiet_discussion():
-    assert issues(paper(), "2026-11-28") == set()  # old snapshots: no posts, no verdict
-    assert issues(paper(posts=[]), "2026-11-26") == set()  # too early
-    assert issues(paper(posts=[]), "2026-11-28") == {(YELLOW, "quiet_discussion")}
-    assert issues(paper(posts=[]), "2026-12-01") == {(RED, "quiet_discussion")}
+    assert issues(acked(paper()), "2026-11-28") == set()  # old snapshots: no posts, no verdict
+    assert issues(acked(paper(posts=[])), "2026-11-26") == set()  # too early
+    assert issues(acked(paper(posts=[])), "2026-11-28") == {(YELLOW, "quiet_discussion")}
+    assert issues(acked(paper(posts=[])), "2026-12-01") == {(RED, "quiet_discussion")}
     before = [post("spc", "~SPC_One1", "2026-11-20")]  # before the discussion: doesn't count
-    assert (RED, "quiet_discussion") in issues(paper(posts=before), "2026-12-01")
+    assert (RED, "quiet_discussion") in issues(acked(paper(posts=before)), "2026-12-01")
     spc = [post("spc", "~SPC_One1", "2026-11-25")]
-    flagged = check_paper(paper(posts=spc), ctx("2026-12-01"))
+    p = acked(paper(posts=spc))
+    flagged = check_paper(p, ctx("2026-12-01", p))
     assert [(i.severity, i.message) for i in flagged] == [
         (YELLOW, "no comment from the reviewers since 2026-11-25")
     ]
     both = spc + [post("reviewer", "~R_01", "2026-11-26")]
-    assert issues(paper(posts=both), "2026-12-01") == set()
+    assert issues(acked(paper(posts=both)), "2026-12-01") == set()
 
 
 def test_long_discussion():
@@ -155,7 +163,32 @@ def test_rebuttal_acknowledgement():
         (YELLOW, "1 acknowledgements missing, 1 days left")
     ]
     assert (RED, "missing_acknowledgement") in issues(p, "2026-12-04")
-    assert not any("ack" in code for _, code in issues(paper(), "2026-12-04"))  # no rebuttal
+    # due without a rebuttal too: none of these reviews changed after the rebuttal deadline
+    assert (RED, "missing_acknowledgement") in issues(paper(), "2026-12-04")
+
+
+def test_acknowledgement_field_decides_once_in_use():
+    p, other = paper(), paper(number=2)
+    for r in other["reviews"]:
+        r["acknowledged"] = True
+    assert (RED, "missing_acknowledgement") in issues(p, "2026-12-04", other)
+    assert (RED, "missing_acknowledgement") not in issues(other, "2026-12-04", p)
+    p["posts"] = [post("reviewer", f"~R_{i}1", "2026-11-26") for i in range(3)]
+    assert (RED, "missing_acknowledgement") in issues(p, "2026-12-04", other)  # comments no more
+
+
+def test_comments_readable_by_the_authors():
+    leak = post("spc", "~SPC_One1", "2026-11-26") | {"to_authors": True}
+    assert issues(paper(posts=[leak]), "2026-11-20") == {(RED, "comment_to_authors")}
+
+
+def test_meta_review_should_mention_the_rebuttal():
+    meta = {"words": 200, "proceedings": "Accept", "findings": "Accept"}
+    silent = meta | {"mentions_rebuttal": False}
+    assert issues(paper(meta=silent), "2026-11-20") == set()  # no rebuttal
+    p = paper(meta=silent, rebuttal="2026-11-22")
+    assert issues(p, "2026-11-20") == {(YELLOW, "meta_review_rebuttal")}
+    assert issues(paper(meta=meta, rebuttal="2026-11-22"), "2026-11-20") == set()  # old snapshot
 
 
 def test_inactive_spc():
@@ -167,9 +200,9 @@ def test_inactive_spc():
 
 def test_meta_review_checks():
     active = [post("spc", "~SPC_One1", "2026-12-07"), post("reviewer", "~R_01", "2026-12-07")]
-    assert issues(paper(posts=active), "2026-12-08") == {(RED, "missing_meta_review")}
+    assert issues(acked(paper(posts=active)), "2026-12-08") == {(RED, "missing_meta_review")}
     meta = {"words": 20, "proceedings": "Reject", "findings": None}
-    done = paper(meta_review=True, meta=meta, posts=active)
+    done = acked(paper(meta_review=True, meta=meta, posts=active))
     assert issues(done, "2026-12-08") == {
         (YELLOW, "short_meta_review"),
         (YELLOW, "missing_recommendation"),

@@ -110,6 +110,7 @@ def test_fetch_and_summarize_keep_only_process_metadata():
                 "modified": "2026-11-03",
                 "phrases": [],
                 "markers": {},
+                "acknowledged": False,
             },
             {
                 "reviewer": f"{SUB}7/Reviewer_hidden",
@@ -121,12 +122,26 @@ def test_fetch_and_summarize_keep_only_process_metadata():
                 "modified": "2026-11-03",
                 "phrases": [],
                 "markers": {},
+                "acknowledged": False,
             },
         ],
         "meta_review": True,
-        "meta": {"words": 1, "proceedings": None, "findings": None},
+        "meta": {
+            "words": 1,
+            "proceedings": None,
+            "findings": None,
+            "mentions_rebuttal": False,
+        },
         "comments": 1,
-        "posts": [{"who": "~Spc_One1", "role": "spc", "date": "2026-11-01", "unanswered": False}],
+        "posts": [
+            {
+                "who": "~Spc_One1",
+                "role": "spc",
+                "date": "2026-11-01",
+                "unanswered": False,
+                "to_authors": False,
+            }
+        ],
         "rebuttal": None,
     }
 
@@ -144,3 +159,22 @@ def test_comments_for_the_sacs_only_are_unanswered_until_a_sac_replies():
     posts = summarize(record, CONFIG)["posts"]
     assert [p["unanswered"] for p in posts] == [True, False, False, False, False]
     assert [p["role"] for p in posts] == ["spc", "reviewer", "spc", "sac", "sac"]
+
+
+def test_acknowledgements_visibility_and_rebuttal_mentions():
+    (record,) = fetch(FakeClient(), CONFIG)
+    committee = ("Senior_Area_Chairs", "Area_Chairs", "Reviewers")
+    record["replies"] = [
+        reply("Official_Review", "Reviewer_aB3x", acknowledgement="Yes", review="ok"),
+        reply("Official_Comment", "Reviewer_aB3x", committee, comment="fine"),
+        reply("Official_Comment", "Area_Chair_9jqi", (*committee, "Authors"), comment="oops"),
+        reply("Official_Comment", "Reviewer_aB3x", comment="oops") | {"readers": ["everyone"]},
+        reply("Official_Comment", "Authors", (*committee, "Authors"), comment="ours"),
+        reply("Meta_Review", "Area_Chair_9jqi", metareview="The authors' response helped."),
+        reply("Rebuttal", "Authors", rebuttal="thanks"),
+    ]
+    summary = summarize(record, CONFIG)
+    assert [r["acknowledged"] for r in summary["reviews"]] == [True]
+    assert [p["to_authors"] for p in summary["posts"]] == [False, True, True, False]
+    assert summary["meta"]["mentions_rebuttal"]
+    assert summary["rebuttal"] == "2026-11-03"  # the last edit

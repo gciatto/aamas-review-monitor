@@ -385,22 +385,42 @@ def unanswered_comment(paper: dict, ctx: Context) -> list[Finding]:
 
 
 @paper_check
+def comment_to_authors(paper: dict, ctx: Context) -> list[Finding]:
+    """Discussion hidden from the authors
+
+    RED when a comment by a reviewer, SPC or SAC is readable by the authors or the public:
+    the discussion must stay within the reviewing committee.
+    """
+    found = sorted(p["date"] or "" for p in _posts(paper) if p.get("to_authors"))
+    if not found:
+        return []
+    since = f", oldest from {found[0]}" if found[0] else ""
+    return [Finding(RED, f"{len(found)} comments readable by the authors or the public{since}")]
+
+
+@paper_check
 def missing_acknowledgement(paper: dict, ctx: Context) -> list[Finding]:
     """Rebuttal acknowledged
 
-    Counts reviewers who, since the authors' rebuttal, neither updated their review nor
-    commented. From {acknowledgements_warning_days} days before the acknowledgement deadline
+    Counts reviewers without the mandatory post-rebuttal acknowledgement, due whether or not
+    the authors submitted a rebuttal. Once any reviewer of your papers has filled its field
+    ({field_acknowledgement}), that field decides; before, reviewers who neither updated their
+    review nor commented after the rebuttal deadline ({deadline_rebuttals}) or a later rebuttal
+    edit. From {acknowledgements_warning_days} days before the acknowledgement deadline
     ({deadline_acknowledgements}) it is YELLOW, once overdue RED.
     """
-    since = paper.get("rebuttal")
-    if not since:
-        return []
-    active = {p["who"] for p in _posts(paper, "reviewer") if (p["date"] or "") > since}
-    silent = [
-        r
-        for r in paper["reviews"]
-        if (r.get("modified") or "") <= since and r["reviewer"] not in active
-    ]
+    # ponytail: "field live" is guessed from any acknowledgement filled in, as an unfilled
+    # field and a field not yet created look the same in a review
+    if any(r.get("acknowledged") for q in ctx.papers for r in q["reviews"]):
+        silent = [r for r in paper["reviews"] if not r.get("acknowledged")]
+    else:
+        since = max(paper.get("rebuttal") or "", ctx.config["deadline_rebuttals"])
+        active = {p["who"] for p in _posts(paper, "reviewer") if (p["date"] or "") > since}
+        silent = [
+            r
+            for r in paper["reviews"]
+            if (r.get("modified") or "") <= since and r["reviewer"] not in active
+        ]
     warning = ctx.config["acknowledgements_warning_days"]
     days = _days(ctx, "deadline_acknowledgements")
     return _deadline(len(silent), "acknowledgements", days, warning, -1)
@@ -449,6 +469,19 @@ def short_meta_review(paper: dict, ctx: Context) -> list[Finding]:
     meta = paper.get("meta")
     if meta and meta["words"] < ctx.config["meta_reviews_words_min"]:
         return [Finding(YELLOW, f"meta-review of {meta['words']} words")]
+    return []
+
+
+@paper_check
+def meta_review_rebuttal(paper: dict, ctx: Context) -> list[Finding]:
+    """Meta-review considers the rebuttal
+
+    YELLOW when the authors submitted a rebuttal and the meta-review never mentions it (no
+    "rebuttal", "authors' response" or the like).
+    """
+    meta = paper.get("meta")
+    if paper.get("rebuttal") and meta and not meta.get("mentions_rebuttal", True):
+        return [Finding(YELLOW, "meta-review never mentions the rebuttal")]
     return []
 
 
