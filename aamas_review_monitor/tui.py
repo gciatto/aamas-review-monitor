@@ -24,6 +24,7 @@ from textual.widgets import (
     Footer,
     Header,
     Input,
+    Select,
     Static,
     TabbedContent,
     TabPane,
@@ -292,6 +293,8 @@ class Monitor(App):
                                     type="number",
                                     id=f"accept-{key}",
                                 )
+                            yield Static("Your area", classes="accept-label")
+                            yield Select([], prompt="none", id="accept-area")
                         yield DataTable(id="acceptance", cursor_type="row", zebra_stripes=True)
                     yield VerticalScroll(Static(id="accept-summary"), id="accept-panel")
         yield Footer(compact=True)
@@ -308,6 +311,7 @@ class Monitor(App):
         " #rubrics-tab Horizontal { height: 1fr; }"
         " #accept-left { width: 3fr; } #accept-panel { width: 2fr; padding: 0 1; }"
         " #accept-cuts { height: auto; } #accept-cuts Input { width: 12; }"
+        " #accept-cuts Select { width: 18; }"
         " .accept-label { width: auto; padding: 1 1 0 2; }"
         " #rubric-editor { height: 1fr; } #rubric-note { height: auto; max-height: 10; padding: 0 1; }"
     )
@@ -845,11 +849,25 @@ class Monitor(App):
             self.notify("Needs a snapshot and two numbers as cut-offs", severity="error")
             return
         issues = [i for i in self.issues if (i.number, i.code) not in self.ignored]
-        file = core.DIR_DATA / f"sheet-{cuts[0]:g}-{cuts[1]:g}.csv"
+        area = self.query_one("#accept-area", Select).value
+        mine = area if isinstance(area, str) else ""
+        off_area, unscored = {}, 0
+        for p in acceptance.active(self.latest) if mine else []:
+            result = (self.area_results or {}).get(p["number"])
+            unscored += not (result or self.labels.get(p["number"]))
+            if why := acceptance.misfit(mine, result, self.labels.get(p["number"])):
+                off_area[p["number"]] = why
+        name = f"sheet-{cuts[0]:g}-{cuts[1]:g}" + (f"-{mine}" if mine else "")
+        file = core.DIR_DATA / f"{name}.csv"
         core.DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
         with file.open("w", newline="", encoding="utf-8") as out:
-            acceptance.write_sheet(self.latest, issues, cuts, out)
-        self.notify(f"Saved {file}")
+            acceptance.write_sheet(self.latest, issues, cuts, out, off_area)
+        more = f"; {unscored} papers without area scores (Areas tab: k)" if unscored else ""
+        self.notify(
+            f"Saved {file}: {len(off_area)} papers outside {mine}{more}"
+            if mine
+            else f"Saved {file}"
+        )
 
     @on(Input.Submitted, "#filter")
     def filter_submitted(self) -> None:
@@ -1356,6 +1374,8 @@ class Monitor(App):
         self.refresh_bindings()  # the footer shows what this tab offers
         if event.pane.id == "areas-tab" and self.area_results is None:
             self.score_areas(cache_only=True)
+        if event.pane.id == "acceptance-tab" and self.area_results is None:
+            self.score_areas(cache_only=True)  # what the spreadsheet's area concerns need
         if event.pane.id == "scores-tab" and self.review_results is None:
             self.score_reviews(cache_only=True)
 
@@ -1711,6 +1731,11 @@ class Monitor(App):
         except ValueError as e:
             note.update(Text(str(e), "red"))
             return
+        select = self.query_one("#accept-area", Select)
+        chosen = select.value if select.value in self.rubrics else self.config["acceptance_area"]
+        select.set_options((code, code) for code in self.rubrics)
+        if chosen in self.rubrics:
+            select.value = chosen
         yours = {f.stem for f in core.DIR_RUBRICS.glob("*.yaml")}
         for code, r in self.rubrics.items():
             copy = ("yours" if code in yours else "shipped") + (", edited" * areas.edited(r))

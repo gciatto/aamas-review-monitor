@@ -357,7 +357,14 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   clarification* for procedural or borderline cases (status *To discuss*), *Information only*
   for other issues; never *Meeting*, which is yours to pick. Status: *Open* while the
   meta-review is pending, else *Resolved*; withdrawn and desk-rejected papers get their
-  administrative status. Ignored issues are left out.
+  administrative status. Ignored issues are left out. Pick **your area** above the table
+  (default `acceptance_area`, e.g. `"GAAI"`): papers better suited to another area, by your
+  label or else by their best area in the Areas tab's scores (cached ones load when you open
+  the tab), get Issue *Other*, AC *Reject*, and the reason (each area with a larger share
+  than yours, and yours, in percent). They go to *Written clarification* / *To discuss* only when something else would
+  accept them (the SPC, your cut-offs, or the PCs' relaxed rule), and the concern says which.
+  Papers without area scores or a label are left as they are: label the misplaced ones (`b`)
+  to override the scores. The file is then `sheet-MAIN-FINDINGS-AREA.csv`.
 
 **Labels are how the scores get better.** A labelled paper joins its area's vectors (never
 when it is itself scored), and every rubric edit is measured against the labels, so you can

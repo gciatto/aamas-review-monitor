@@ -77,3 +77,29 @@ def test_sheet_rows_follow_the_spc_else_the_reviewers():
     assert acceptance.relaxed(paper(ratings=(5, 6, 6))) and not acceptance.relaxed(
         paper(ratings=(5, 5, 7))
     )
+
+
+def test_off_area_papers_are_rejected_and_discussed_only_when_otherwise_accepted():
+    result = {"shares": {"GAAI": 0.1, "HAI": 0.25, "LEARN": 0.6, "SIM": 0.05}}
+    why = acceptance.misfit("GAAI", result, None)
+    assert why == "better suited to LEARN (60%), HAI (25%) than GAAI (10%)"
+    assert acceptance.misfit("LEARN", result, None) is None
+    assert acceptance.misfit("LEARN", result, "GAAI") == "labelled GAAI by the AC, not LEARN"
+    assert acceptance.misfit("GAAI", result, "GAAI") is None  # the AC's label wins
+    assert acceptance.misfit("GAAI", None, None) is None  # not scored: nothing to say
+    row = lambda p: acceptance.sheet_row(p, [], 17 / 3, 5, why)  # noqa: E731
+    # accepted by the SPC and the reviewers: rejected for the area, to discuss
+    _, issue, spc, ac, concern, discussion, status, _ = row(
+        paper(1, ratings=(6, 6, 7), meta=meta("Accept"))
+    )
+    assert (issue, spc, ac, discussion, status) == (
+        "Other", "Proceedings", "Reject", "Written clarification", "To discuss",
+    )  # fmt: skip
+    assert concern == (
+        f"{why}; rejected for the area although SPC recommends Proceedings, reviewers' score "
+        "6.33 gives Proceedings, the PCs' relaxed rule accepts it"
+    )
+    # nothing would accept it: the area noted, no discussion
+    assert row(paper(2, ratings=(3, 3, 4), meta=meta("Reject", "Reject")))[1:] == [
+        "Other", "Reject", "Reject", why, "None", "Resolved", "",
+    ]  # fmt: skip

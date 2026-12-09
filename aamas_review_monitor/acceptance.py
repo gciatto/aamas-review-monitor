@@ -1,10 +1,13 @@
 """Acceptance simulations: what the main track and Findings would take at given cut-offs,
-from the reviewers' ratings or from the meta-reviews' recommendations. Arithmetic only: the AC
-picks the cut-offs, nothing here suggests a decision."""
+from the reviewers' ratings or from the meta-reviews' recommendations; and the PCs' AC
+spreadsheet, filled by fixed rules from the AC's cut-offs and area. Arithmetic only: the AC
+picks the cut-offs and the area, and reviews the spreadsheet before sharing it."""
 
 import csv
 import math
 from typing import IO
+
+from aamas_review_monitor import areas
 
 MAIN, FINDINGS, REJECT, NONE = "main", "findings", "reject", "none"  # NONE: nothing to go by
 
@@ -89,10 +92,28 @@ SHEET_ACTIONS = {
 }
 
 
-def sheet_row(paper: dict, issues: list, main_min: float, findings_min: float) -> list:
-    """One row of the PCs' spreadsheet, by fixed rules: the SPC's recommendation when there is
-    a meta-review, else the reviewers' at the cut-offs; `issues` are the paper's (code,
-    message) pairs from the checks."""
+def misfit(mine: str, result: dict | None, label: str | None) -> str | None:
+    """Why the paper belongs to another area than `mine`, or None: the AC's label if given,
+    else the areas with a larger share than `mine`, best first; None without either."""
+    if label:
+        return None if label == mine else f"labelled {label} by the AC, not {mine}"
+    if not result:
+        return None
+    shares = result["shares"]
+    better = [c for c in areas.ranking(result) if shares[c] > shares[mine]]
+    if not better:
+        return None
+    listed = ", ".join(f"{c} ({shares[c]:.0%})" for c in better)
+    return f"better suited to {listed} than {mine} ({shares[mine]:.0%})"
+
+
+def sheet_row(
+    paper: dict, issues: list, main_min: float, findings_min: float, off_area: str | None = None
+) -> list:
+    """One row of the PCs' spreadsheet, by fixed rules: Reject when `off_area` (why the paper
+    belongs to another area), else the SPC's recommendation when there is a meta-review, else
+    the reviewers' at the cut-offs; `issues` are the paper's (code, message) pairs from the
+    checks."""
     status = paper.get("status", "active")
     if status != "active":
         done = "Desk rejected" if status == "Desk_Rejected" else "Withdrawn"
@@ -104,7 +125,18 @@ def sheet_row(paper: dict, issues: list, main_min: float, findings_min: float) -
     ours = by_reviewers(paper, main_min, findings_min)
     spc = "Pending" if meta == NONE else SHEET_LABELS[meta]
     ac = SHEET_LABELS.get(meta if meta != NONE else ours, "Undecided")
-    concerns = {name: [m for c, m in issues if c in codes] for name, codes in SHEET_ISSUES}
+    # what would accept the paper, but for its area
+    elsewhere = [f"SPC recommends {spc}"] if meta in (MAIN, FINDINGS) else []
+    if ours in (MAIN, FINDINGS):
+        elsewhere.append(f"reviewers' score {score(paper):.2f} gives {SHEET_LABELS[ours]}")
+    if relaxed(paper):
+        elsewhere.append("the PCs' relaxed rule accepts it")
+    concerns = {"Other": [off_area] if off_area else []}
+    if off_area:
+        ac = "Reject"
+        if elsewhere:
+            concerns["Other"].append(f"rejected for the area although {', '.join(elsewhere)}")
+    concerns |= {name: [m for c, m in issues if c in codes] for name, codes in SHEET_ISSUES}
     borderline = []
     if NONE not in (meta, ours) and meta != ours:
         borderline.append(f"SPC {spc}, reviewers {SHEET_LABELS[ours]} (score {score(paper):.2f})")
@@ -113,8 +145,9 @@ def sheet_row(paper: dict, issues: list, main_min: float, findings_min: float) -
         borderline.append(f"{ac} although the PCs' relaxed rule rejects it (ratings {ratings})")
     concerns["Borderline"] = borderline
     issue = next((name for name, found in concerns.items() if found), "None")
-    clarify = concerns["Procedural issue"] or borderline
-    discussion = "Information only" if issue != "None" else "None"
+    clarify = concerns["Procedural issue"] or borderline or (off_area and elsewhere)
+    # the area alone, when nothing would accept the paper, needs no discussion
+    others = any(found for name, found in concerns.items() if name != "Other")
     actions = ["Chase SPC for the meta-review"] if meta == NONE else []
     actions += [SHEET_ACTIONS[c] for c, _ in issues if c in SHEET_ACTIONS]
     return [
@@ -123,19 +156,26 @@ def sheet_row(paper: dict, issues: list, main_min: float, findings_min: float) -
         spc,
         ac,
         "; ".join(m for found in concerns.values() for m in found),
-        "Written clarification" if clarify else discussion,
+        "Written clarification" if clarify else "Information only" if others else "None",
         "To discuss" if clarify else "Open" if meta == NONE else "Resolved",
         "; ".join(dict.fromkeys(actions)),
     ]
 
 
-def write_sheet(snapshot: dict, issues: list, cuts: tuple[float, float], file: IO[str]) -> None:
+def write_sheet(
+    snapshot: dict,
+    issues: list,
+    cuts: tuple[float, float],
+    file: IO[str],
+    off_area: dict[int, str] | None = None,
+) -> None:
     """All the snapshot's papers by number, as rows of the PCs' spreadsheet; `issues` are the
-    checks' Issue tuples, ignored ones left out."""
+    checks' Issue tuples, ignored ones left out; `off_area`: why papers belong elsewhere."""
     found: dict[int, list] = {}
     for i in issues:
         found.setdefault(i.number, []).append((i.code, i.message))
     writer = csv.writer(file)
     writer.writerow(SHEET_HEADER)
     for p in sorted(snapshot["papers"], key=lambda p: p["number"]):
-        writer.writerow(sheet_row(p, found.get(p["number"], []), *cuts))
+        number = p["number"]
+        writer.writerow(sheet_row(p, found.get(number, []), *cuts, (off_area or {}).get(number)))

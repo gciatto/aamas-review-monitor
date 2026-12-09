@@ -83,8 +83,11 @@ it: a check before connecting, then on every connection the address actually rea
 proxies and redirects cannot route around it), no environment proxies, no redirects. Keep every
 paper-data call `private=True`. Area adherence measures fit to areas for the AC to sort by; the
 review rubric measures how a review is written (never the paper), to spot reviews worth a
-second look. Neither scores papers or suggests decisions, and neither goes into snapshots or
-checks. Rubrics hold public text only. Generative LLMs stay out.
+second look. Neither scores papers, and neither goes into snapshots or checks. The one decision
+they feed, at the maintainer's request: the PCs' spreadsheet export (`acceptance.py`) proposes
+Reject for papers whose best area (or the AC's label) is not the AC's chosen area, always with
+the reason, for the AC to review before sharing. Rubrics hold public text only. Generative LLMs
+stay out.
 
 ## Conventions
 

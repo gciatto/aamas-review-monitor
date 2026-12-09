@@ -1,3 +1,4 @@
+import csv
 import asyncio
 import contextlib
 import json
@@ -1134,5 +1135,14 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             assert sheet[0].startswith("Paper ID,Issue,SPC recommendation")
             assert [line.split(",")[0] for line in sheet[1:]] == ["1", "2", "3", "4"]
             assert sheet[4].endswith(",Withdrawn,")
+            # with an area: #1 belongs to LEARN, by the AC's label
+            app.labels = {1: "LEARN"}
+            app.query_one("#accept-area").value = "GAAI"
+            await pilot.press("z")
+            with (core.DIR_DATA / "sheet-5-5-GAAI.csv").open(newline="") as file:
+                first = list(csv.reader(file))[1]
+            assert first[:4] == ["1", "Other", "Proceedings", "Reject"]
+            assert first[4].startswith("labelled LEARN by the AC, not GAAI; rejected for the")
+            assert first[6] == "To discuss"
 
     asyncio.run(scenario())
