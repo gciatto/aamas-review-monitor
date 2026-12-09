@@ -1,6 +1,7 @@
 """Textual front end: the same checks and report as the CLI, as a filterable, sortable table."""
 
 import logging
+import math
 import os
 import textwrap
 from collections import Counter
@@ -30,6 +31,7 @@ from textual.widgets import (
 )
 
 from aamas_review_monitor import (
+    acceptance,
     areas,
     core,
     documents,
@@ -107,7 +109,7 @@ COMMANDS = [
     ("Confirm the best area", "Label the selected paper with its best area (Areas tab)  [y]", "confirm_area"),
     ("Save the rubric", "Check and save the edited rubric, then show what it changed (Rubrics tab)  [ctrl+s]", "save_rubric"),
     ("Revert the rubric", "Drop the unsaved edits of the rubric (Rubrics tab)  [ctrl+r]", "revert_rubric"),
-    ("Switch tab", "Papers, SPCs, History, Areas, Reviews, Rubrics  [t]", "switch_tab"),
+    ("Switch tab", "Papers, SPCs, History, Areas, Reviews, Rubrics, Acceptance  [t]", "switch_tab"),
     ("Legend", "What each check verifies, with the current thresholds  [l]", "legend"),
 ]  # fmt: skip
 
@@ -126,6 +128,7 @@ TAB_ACTIONS = {
     "areas-tab": {"score_areas", "hide_areas", "label_area", "confirm_area"},
     "scores-tab": {"score_areas", "mark", "comment", "open"},
     "rubrics-tab": {"save_rubric", "revert_rubric"},
+    "acceptance-tab": set(),
 }  # fmt: skip
 EVERYWHERE = TABLE_ACTIONS - set().union(*TAB_ACTIONS.values())  # sync, legend, tab, reload
 # What the action menu offers, per tab
@@ -276,6 +279,19 @@ class Monitor(App):
                     with Vertical(id="rubric-pane"):
                         yield Static(id="rubric-note")  # above: never pushed out of view
                         yield TextArea(id="rubric-editor", soft_wrap=True)
+            with TabPane("Acceptance", id="acceptance-tab"):
+                with Horizontal():
+                    with Vertical(id="accept-left"):
+                        with Horizontal(id="accept-cuts"):
+                            for key, label in (("main", "Main track"), ("findings", "Findings")):
+                                yield Static(f"{label} from", classes="accept-label")
+                                yield Input(
+                                    str(self.config[f"acceptance_{key}_min"]),
+                                    type="number",
+                                    id=f"accept-{key}",
+                                )
+                        yield DataTable(id="acceptance", cursor_type="row", zebra_stripes=True)
+                    yield VerticalScroll(Static(id="accept-summary"), id="accept-panel")
         yield Footer(compact=True)
 
     DEFAULT_CSS = (
@@ -288,6 +304,9 @@ class Monitor(App):
         # the tabs take the height left, so a tall pane scrolls inside rather than the screen
         " #tabs { height: 1fr; } #tabs ContentSwitcher, #tabs TabPane { height: 1fr; }"
         " #rubrics-tab Horizontal { height: 1fr; }"
+        " #accept-left { width: 3fr; } #accept-panel { width: 2fr; padding: 0 1; }"
+        " #accept-cuts { height: auto; } #accept-cuts Input { width: 12; }"
+        " .accept-label { width: auto; padding: 1 1 0 2; }"
         " #rubric-editor { height: 1fr; } #rubric-note { height: auto; max-height: 10; padding: 0 1; }"
     )
     PANEL_WIDTH_MIN = 120  # narrower terminals keep the whole width for the queue
@@ -313,6 +332,9 @@ class Monitor(App):
         self.score_mark_column = scores.add_column("", width=1)
         scores.add_columns(
             "#", "Commented", "Review", "Score", "Alerts", "Words", "Rating", "Missing"
+        )
+        self.query_one("#acceptance", DataTable).add_columns(
+            "#", "Score", "Ratings (confidence)", "Findings", "Reviewers", "Meta-review"
         )
         self.query_one("#rubrics", DataTable).add_columns(
             "Code", "Copy", "Topics", "Exemplars", "Rules", "Area"
@@ -349,6 +371,7 @@ class Monitor(App):
         self.fill()
         self.fill_spcs()
         self.fill_areas()  # the snapshot's review figures
+        self.fill_acceptance()
 
     def last_sent(self, issue: Issue, kind: str) -> str:
         """When a sent `kind` ("comment", "email") last listed the issue (MM-DD), or ""."""
@@ -567,6 +590,7 @@ class Monitor(App):
             "history-tab": ("areas-tab", "#areas"),
             "areas-tab": ("scores-tab", "#scores"),
             "scores-tab": ("rubrics-tab", "#rubrics"),
+            "rubrics-tab": ("acceptance-tab", "#acceptance"),
         }
         tabs.active, table = order.get(tabs.active, ("papers", "#issues"))
         self.query_one(table, DataTable).focus()
@@ -732,6 +756,87 @@ class Monitor(App):
     @on(Input.Changed, "#filter")
     def filter_changed(self) -> None:
         self.fill()
+
+    @on(Input.Changed, "#accept-main, #accept-findings")
+    def cuts_changed(self) -> None:
+        self.fill_acceptance()
+
+    def cuts(self) -> tuple[float, float] | None:
+        """The cut-offs typed in the Acceptance tab, or None while one is not a number."""
+        try:
+            return tuple(  # type: ignore[return-value]
+                float(self.query_one(f"#accept-{key}", Input).value) for key in ("main", "findings")
+            )
+        except ValueError:
+            return None
+
+    def fill_acceptance(self) -> None:
+        """Both scenarios at the typed cut-offs: per paper, then the rates, the papers where
+        they differ, and how many papers each cut-off would take."""
+        table, panel = self.query_one("#acceptance", DataTable), Text()
+        table.clear()
+        cuts = self.cuts()
+        if self.latest is None or cuts is None:
+            panel.append("Type two numbers as cut-offs" if self.latest else "No snapshot yet")
+            self.query_one("#accept-summary", Static).update(panel)
+            return
+        papers = sorted(
+            acceptance.active(self.latest),
+            key=lambda p: -(acceptance.score(p) or -math.inf),
+        )
+        names = {
+            acceptance.MAIN: Text("main", "bold green"),
+            acceptance.FINDINGS: Text("findings", "cyan"),
+            acceptance.REJECT: Text("reject", GRAY),
+            acceptance.NONE: Text("—", GRAY),
+        }
+        outcomes = []
+        for p in papers:
+            ours, meta = acceptance.by_reviewers(p, *cuts), acceptance.by_meta(p)
+            outcomes.append((p["number"], ours, meta))
+            value = acceptance.score(p)
+            ratings = ", ".join(
+                f"{r['rating']} ({r.get('confidence') or '?'})"
+                for r in p["reviews"]
+                if r["rating"] is not None
+            )
+            table.add_row(
+                p["number"],
+                "—" if value is None else f"{value:.2f}",
+                ratings,
+                "no" if p.get("findings_opt_in") == "No" else "yes",
+                names[ours],
+                names[meta],
+            )
+        total = len(papers)
+        panel.append(f"{total} active papers (withdrawn and desk rejected left out)\n", "bold")
+        panel.append(f"Main track from {cuts[0]:g}, Findings from {cuts[1]:g}\n\n")
+        for title, column, missing in (
+            ("Reviewers' ratings, weighted by confidence", 1, "no ratings"),
+            ("Meta-reviews' recommendations", 2, "no meta-review"),
+        ):
+            counted = acceptance.counts([o[column] for o in outcomes])
+            panel.append(f"{title}\n", "bold underline")
+            for outcome, label in (
+                (acceptance.MAIN, "Main track"),
+                (acceptance.FINDINGS, "Findings"),
+                (acceptance.REJECT, "Rejected"),
+                (acceptance.NONE, missing),
+            ):
+                share = f"{100 * counted[outcome] / total:5.1f}%" if total else "  —"
+                panel.append(f"  {label:<15}{counted[outcome]:>4}  {share}\n")
+            panel.append("\n")
+        differ = [
+            f"#{n} ({ours} / {meta})"
+            for n, ours, meta in outcomes
+            if acceptance.NONE not in (ours, meta) and ours != meta
+        ]
+        panel.append(f"Where they differ (reviewers / meta-review): {len(differ)}\n", "bold")
+        panel.append(("  " + ", ".join(differ) if differ else "  none") + "\n\n")
+        panel.append("Papers scoring at least each cut-off\n", "bold underline")
+        for cut, count in acceptance.sweep(papers):
+            panel.append(f"  ≥ {cut:4.1f}  {count:>4}  {100 * count / total:5.1f}%\n")
+        self.query_one("#accept-summary", Static).update(panel)
 
     @on(Input.Submitted, "#filter")
     def filter_submitted(self) -> None:

@@ -22,6 +22,7 @@ aamas_review_monitor/     the package, at the repo root (renamed by rename-templ
                   meets/short examples + rules, per-review verdicts, poor reviews as issues
   models.py       embeddings: OpenAI-compatible client (ollama/openai presets), local-network
                   check for paper data, retries, sha512-named YAML cache
+  acceptance.py   acceptance simulations: confidence-weighted ratings vs cut-offs, meta-reviews
   outreach.py     email templates (resources/templates/*.txt) -> per-SPC / per-paper drafts
   tui.py          Textual app; network jobs run in worker threads behind a blocking Busy dialog
   screens.py      the TUI's screens and dialogs (details, attachment, legend, Busy, forms, Confirm)

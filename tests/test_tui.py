@@ -311,7 +311,15 @@ def test_command_palette_and_footer_offer_each_tabs_actions(tmp_path, monkeypatc
     async def scenario():
         async with app.run_test() as pilot:
             offered = set()
-            tables = ["#issues", "#spcs", "#history", "#areas", "#scores", "#rubrics"]
+            tables = [
+                "#issues",
+                "#spcs",
+                "#history",
+                "#areas",
+                "#scores",
+                "#rubrics",
+                "#acceptance",
+            ]
             for tab, table in zip(tui.TAB_ACTIONS, tables):  # together, they offer every action
                 app.query_one(TabbedContent).active = tab
                 app.query_one(table).focus()  # as `t` does
@@ -509,7 +517,7 @@ def test_comment_then_history_tab_details_and_spc_panel_show_it(tmp_path, monkey
             await done(app, pilot, lambda: app.area_results is not None)
             await pilot.press("t")  # Reviews: loads the cached review scores (none here)
             await done(app, pilot, lambda: app.review_results is not None)
-            await pilot.press("t", "t")  # Rubrics, then back to Papers
+            await pilot.press("t", "t", "t")  # Rubrics, Acceptance, then back to Papers
             table = app.query_one("#issues")
             rows = [table.get_row_at(r) for r in range(table.row_count)]
             commented = [r for r in rows if r[2] == 7 and r[1] != "🟢"]
@@ -879,7 +887,7 @@ def test_labels_and_rubric_edits_report_what_they_change(monkeypatch):
             )
             assert app.rubric_code == "ROBOT" and "code: ROBOT" in editor.text
             editor.focus()
-            await pilot.press("escape", "t")  # out of the editor, then to the next tab
+            await pilot.press("escape", "t", "t")  # out of the editor, then past Acceptance
             assert app.query_one("#tabs").active == "papers" and "code: ROBOT" in editor.text
 
     asyncio.run(scenario())
@@ -1086,5 +1094,40 @@ def test_review_rubric_is_edited_in_the_rubrics_tab_and_saving_rescores(tmp_path
             await done(app, pilot, lambda: "Poor reviews: " in str(note.render()))
             assert core.FILE_REVIEW_RUBRIC.is_file()
             assert rubrics.get_row_at(rubrics.row_count - 1)[1] == "yours"
+
+    asyncio.run(scenario())
+
+
+def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path, monkeypatch):
+    from textual.widgets import TabbedContent
+
+    from tests.test_acceptance import meta
+
+    monkeypatch.setattr(core, "DIR_SNAPSHOTS", tmp_path)
+    monkeypatch.setattr(core, "DIR_PAPERS", tmp_path / "papers")
+    papers = [
+        paper(1, ratings=(7, 7, 7), meta=meta("Accept")),
+        paper(2, ratings=(5, 5, 6), meta=meta("Accept")),
+        paper(3, ratings=(2, 3, 3), meta=meta("Reject", "Accept")),
+        paper(4, ratings=(9, 9, 9), status="Withdrawn"),
+    ]
+    snapshot = {"taken_at": "2026-12-09T08:00:00", "papers": papers}
+    (tmp_path / "2026-12-09T080000.json").write_text(json.dumps(snapshot))
+
+    async def scenario():
+        app = Monitor(CONFIG | {"acceptance_main_min": 6, "acceptance_findings_min": 5})
+        async with app.run_test(size=(160, 50)) as pilot:
+            for _ in range(6):
+                await pilot.press("t")
+            assert app.query_one(TabbedContent).active == "acceptance-tab"
+            assert app.query_one("#acceptance").row_count == 3  # #4 withdrawn
+            panel = lambda: str(app.query_one("#accept-summary", Static).render())  # noqa: E731
+            assert "Main track        1   33.3%" in panel()  # reviewers: #1
+            assert "Main track        2   66.7%" in panel()  # meta-reviews: #1, #2
+            assert "#2 (findings / main), #3 (reject / findings)" in panel()
+            app.query_one("#accept-main").value = "5"
+            await pilot.pause()
+            assert "Main track        2   66.7%" in panel().split("Meta-reviews")[0]
+            assert "#3 (reject / findings)" in panel() and "#2 (" not in panel()
 
     asyncio.run(scenario())

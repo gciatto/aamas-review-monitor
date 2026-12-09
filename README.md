@@ -305,7 +305,7 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
 
 ## Terminal UI
 
-`tui` has six tabs (`t` switches between them):
+`tui` has seven tabs (`t` switches between them):
 
 - **Papers:** every paper, with one row per issue and a 🟢 row for each paper without issues.
   The Commented and Emailed columns give the date of the last comment or templated email
@@ -337,6 +337,13 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   and how many labelled papers get their label as best area, before and after, naming the
   papers it fixed and broke. `ctrl+r` drops unsaved edits; edits of other areas are kept while
   you switch between them.
+- **Acceptance:** what the main track and Findings would take, two ways side by side: from the
+  reviewers' ratings weighted by their confidence, against the cut-offs you type above the
+  table (main track from `acceptance_main_min`, else Findings from `acceptance_findings_min` if
+  the authors opted in), and from the meta-reviews' recommendations. Each paper's outcome both
+  ways, best scored first; beside it, counts and rates out of the active papers (withdrawn and
+  desk-rejected ones left out), the papers where the two ways differ, and how many papers score
+  at least each cut-off, by half points. Arithmetic on your snapshot only: no decisions suggested.
 
 **Labels are how the scores get better.** A labelled paper joins its area's vectors (never
 when it is itself scored), and every rubric edit is measured against the labels, so you can
@@ -382,7 +389,7 @@ which likewise offers the current tab's actions:
 | `h` | Choose the areas the Areas tab shows (kept with the sort order in `areas-view.json`) |
 | `b` / `y` | Label the selected paper's area: pick it (best first, with shares) / confirm its best area (Areas tab) |
 | `ctrl+s` / `ctrl+r` | Save the edited rubric and show what it changed / drop the unsaved edits (Rubrics tab) |
-| `t` | Switch between the Papers, SPCs, History, Areas, Reviews and Rubrics tabs |
+| `t` | Switch between the Papers, SPCs, History, Areas, Reviews, Rubrics and Acceptance tabs |
 | `s` | Sync with OpenReview |
 | `l` | Legend of all checks; type to filter them, Esc closes |
 | `r` / `q` | Reload / quit |
