@@ -400,7 +400,7 @@ which likewise offers the current tab's actions:
 | `+` | Mark the shown issues (Papers or SPCs tab) by color, sent status (never commented on, emailed, or either) and check, picking several options: any option within a group, every group chosen; `None` clears the marks |
 | `a` | Action menu for the marked papers or SPCs, else the selected one |
 | Enter, `d` | Paper details: metadata, every check with its outcome, each reviewer and what reached them, anonymous reviews |
-| `o` | Open the paper on OpenReview (Reviews tab: the review) |
+| `o` | Open the selected paper on OpenReview, from any tab listing papers: Papers, SPCs, Areas, Acceptance (Reviews tab: the review) |
 | `v` | Open the paper's PDF in your default viewer, downloading it first if needed |
 | `w` | Open the paper's local data folder in Finder/Explorer |
 | `p` | PDF: for one paper, a dialog with its path and text (`c` shows it in Finder/Explorer, `v` opens it, `y` copies the path); for marked papers, download the missing ones |

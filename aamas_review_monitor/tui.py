@@ -95,7 +95,7 @@ COMMANDS = [
     ("Mark by color, check or sent status", "The shown issues matching the chosen options, or none  [+]", "mark_some"),
     ("Actions", "What can be done on the marked papers or SPCs, else on the selected one  [a]", "actions"),
     ("Paper details", "Metadata, checks, anonymous reviews of the selected paper  [d]", "details"),
-    ("Open on OpenReview", "The selected paper's forum (Reviews tab: the review), in the browser  [o]", "open"),
+    ("Open on OpenReview", "The selected paper's forum (Reviews tab: the review), in the browser, from any tab listing papers  [o]", "open"),
     ("Open the PDF", "The selected paper's PDF in your default viewer, downloading it if needed  [v]", "view_pdf"),
     ("Open the paper's folder", "Where its data is kept: record, PDF, supplementary, text, results  [w]", "folder"),
     ("PDF", "One paper: path, text, open; marked papers: download the missing ones  [p]", "download('field_pdf')"),
@@ -125,12 +125,12 @@ TAB_ACTIONS = {
         "toggle_unsent", "details", "open", "view_pdf", "folder", "download", "inspect", "mail",
         "comment", "email",
     },
-    "spcs-tab": {"mark", "mark_all", "mark_some", "actions", "mail"},
+    "spcs-tab": {"mark", "mark_all", "mark_some", "actions", "mail", "open"},
     "history-tab": set(),
-    "areas-tab": {"score_areas", "hide_areas", "label_area", "confirm_area"},
+    "areas-tab": {"score_areas", "hide_areas", "label_area", "confirm_area", "open"},
     "scores-tab": {"score_areas", "mark", "comment", "open"},
     "rubrics-tab": {"save_rubric", "revert_rubric"},
-    "acceptance-tab": {"export_sheet"},
+    "acceptance-tab": {"export_sheet", "open"},
 }  # fmt: skip
 EVERYWHERE = TABLE_ACTIONS - set().union(*TAB_ACTIONS.values())  # sync, legend, tab, reload
 # What the action menu offers, per tab
@@ -840,6 +840,7 @@ class Monitor(App):
                 names[ours],
                 names[meta],
                 Text(best, "bold red") if p["number"] in off_area else best,
+                key=str(p["number"]),
             )
         total = len(papers)
         panel.append(f"{total} active papers (withdrawn and desk rejected left out)\n", "bold")
@@ -928,11 +929,26 @@ class Monitor(App):
         return self.issues[int(row.value or 0)]
 
     def action_open(self) -> None:
-        if self.query_one(TabbedContent).active == "scores-tab":
+        tab = self.query_one(TabbedContent).active
+        if tab == "scores-tab":
             if review := self.review_row():
                 webbrowser.open(self.review_notes[(review["number"], review["name"])][0])
-        elif issue := self.selected():
-            webbrowser.open(issue.url)
+            return
+        number = None  # the paper on the selected row, in any tab whose rows are papers
+        if tab == "papers" and (issue := self.selected()):
+            number = issue.number
+        elif tab == "spcs-tab" and (spc := self.spc_row()):
+            number = spc[1]  # None on an SPC's own row
+        elif tab == "areas-tab" and (row := self.area_row()):
+            number = row["number"]
+        elif (
+            tab == "acceptance-tab"
+            and (table := self.query_one("#acceptance", DataTable)).row_count
+        ):
+            number = int(table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value or 0)
+        url = next((p["url"] for p in self.papers if p["number"] == number), None)
+        if url:
+            webbrowser.open(url)
 
     def action_details(self) -> None:
         if issue := self.selected():

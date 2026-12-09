@@ -1106,6 +1106,9 @@ def test_review_rubric_is_edited_in_the_rubrics_tab_and_saving_rescores(tmp_path
 def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path, monkeypatch):
     from textual.widgets import TabbedContent
 
+    opened: list[str] = []
+    monkeypatch.setattr("webbrowser.open", opened.append)
+
     from tests.test_acceptance import meta
 
     monkeypatch.setattr(core, "DIR_SNAPSHOTS", tmp_path)
@@ -1152,5 +1155,8 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             best = app.query_one("#acceptance").get_column_at(6)
             assert "LEARN" in map(str, best)  # #1, labelled outside GAAI
             assert "Meta-reviews' recommendations, outside GAAI rejected" in panel()
+            app.query_one("#acceptance").focus()
+            await pilot.press("o")  # best scored first: #1
+            assert opened == [papers[0]["url"]]
 
     asyncio.run(scenario())
