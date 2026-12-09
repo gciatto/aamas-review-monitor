@@ -1129,5 +1129,10 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             await pilot.pause()
             assert "Main track        2   66.7%" in panel().split("Meta-reviews")[0]
             assert "#3 (reject / findings)" in panel() and "#2 (" not in panel()
+            await pilot.press("z")
+            sheet = (core.DIR_DATA / "sheet-5-5.csv").read_text().splitlines()
+            assert sheet[0].startswith("Paper ID,Issue,SPC recommendation")
+            assert [line.split(",")[0] for line in sheet[1:]] == ["1", "2", "3", "4"]
+            assert sheet[4].endswith(",Withdrawn,")
 
     asyncio.run(scenario())

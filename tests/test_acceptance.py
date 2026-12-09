@@ -38,3 +38,42 @@ def test_sweep_counts_papers_from_each_cut_off():
     papers = [paper(1, ratings=(7, 7, 7)), paper(2, ratings=(5, 6, 6)), paper(3, reviews=0)]
     assert acceptance.sweep(papers) == [(5.5, 2), (6.0, 1), (6.5, 1), (7.0, 1)]
     assert acceptance.sweep([paper(reviews=0)]) == []
+
+
+def test_sheet_rows_follow_the_spc_else_the_reviewers():
+    row = lambda p, issues=(): acceptance.sheet_row(p, list(issues), 17 / 3, 5)  # noqa: E731
+    assert row(paper(1, status="Withdrawn")) == [
+        1, "None", "N/A", "N/A", "", "None", "Withdrawn", "",
+    ]  # fmt: skip
+    # no meta-review: the reviewers' weighted mean decides; 5, 6, 6 is just at the cut-off
+    assert row(paper(2, ratings=(5, 6, 6))) == [
+        2, "None", "Pending", "Proceedings", "", "None", "Open", "Chase SPC for the meta-review",
+    ]  # fmt: skip
+    # the SPC decides; accepted although the PCs' relaxed rule rejects it
+    _, issue, spc, ac, concern, discussion, status, _ = row(
+        paper(3, ratings=(4, 6, 7), meta=meta("Accept")), [("disagreement", "ratings [4, 6, 7]")]
+    )
+    assert (issue, spc, ac, discussion, status) == (
+        "Scientific disagreement", "Proceedings", "Proceedings", "Written clarification",
+        "To discuss",
+    )  # fmt: skip
+    assert concern == (
+        "ratings [4, 6, 7]; Proceedings although the PCs' relaxed rule rejects it (ratings [4, 6, 7])"
+    )
+    # the SPC rejects what the reviewers would take: borderline
+    r = row(paper(5, ratings=(7, 7, 7), meta=meta("Reject", "Reject")))
+    assert r[1:5] == [
+        "Borderline",
+        "Reject",
+        "Reject",
+        "SPC Reject, reviewers Proceedings (score 7.00)",
+    ]
+    # opted out: never Findings, and the SPC is asked to fix it
+    p = paper(4, ratings=(3, 3, 4), meta=meta("Reject", "Accept"))
+    p["findings_opt_in"] = "No"
+    r = row(p, [("findings_consistency", "Findings accept, but opted out")])
+    assert r[1:4] == ["Procedural issue", "Reject", "Reject"]
+    assert r[7] == "Ask SPC to drop the Findings accept (authors opted out)"
+    assert acceptance.relaxed(paper(ratings=(5, 6, 6))) and not acceptance.relaxed(
+        paper(ratings=(5, 5, 7))
+    )

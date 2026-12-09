@@ -61,6 +61,6 @@
   "reviews_rubric_min": 0.5,
   "reviews_abstract_min": 0.6,
   "reviews_margin_alert": 0.1,
-  "acceptance_main_min": 6,
+  "acceptance_main_min": 5.67,
   "acceptance_findings_min": 5
 }

@@ -109,6 +109,7 @@ COMMANDS = [
     ("Confirm the best area", "Label the selected paper with its best area (Areas tab)  [y]", "confirm_area"),
     ("Save the rubric", "Check and save the edited rubric, then show what it changed (Rubrics tab)  [ctrl+s]", "save_rubric"),
     ("Revert the rubric", "Drop the unsaved edits of the rubric (Rubrics tab)  [ctrl+r]", "revert_rubric"),
+    ("Spreadsheet CSV", "Fill the PCs' AC spreadsheet (columns E-K) at the typed cut-offs, saved as sheet-MAIN-FINDINGS.csv (Acceptance tab)  [z]", "export_sheet"),
     ("Switch tab", "Papers, SPCs, History, Areas, Reviews, Rubrics, Acceptance  [t]", "switch_tab"),
     ("Legend", "What each check verifies, with the current thresholds  [l]", "legend"),
 ]  # fmt: skip
@@ -128,7 +129,7 @@ TAB_ACTIONS = {
     "areas-tab": {"score_areas", "hide_areas", "label_area", "confirm_area"},
     "scores-tab": {"score_areas", "mark", "comment", "open"},
     "rubrics-tab": {"save_rubric", "revert_rubric"},
-    "acceptance-tab": set(),
+    "acceptance-tab": {"export_sheet"},
 }  # fmt: skip
 EVERYWHERE = TABLE_ACTIONS - set().union(*TAB_ACTIONS.values())  # sync, legend, tab, reload
 # What the action menu offers, per tab
@@ -179,6 +180,7 @@ class Monitor(App):
         Binding("h", "hide_areas", "Areas shown"),
         Binding("ctrl+s", "save_rubric", "Save", priority=True),
         Binding("ctrl+r", "revert_rubric", "Revert", priority=True),
+        Binding("z", "export_sheet", "Spreadsheet CSV"),
         Binding("escape", "leave_editor", "Leave the editor", show=False),
         ("t", "switch_tab", "Tab"),
         ("s", "sync", "Sync"),
@@ -837,6 +839,17 @@ class Monitor(App):
         for cut, count in acceptance.sweep(papers):
             panel.append(f"  ≥ {cut:4.1f}  {count:>4}  {100 * count / total:5.1f}%\n")
         self.query_one("#accept-summary", Static).update(panel)
+
+    def action_export_sheet(self) -> None:
+        if self.latest is None or (cuts := self.cuts()) is None:
+            self.notify("Needs a snapshot and two numbers as cut-offs", severity="error")
+            return
+        issues = [i for i in self.issues if (i.number, i.code) not in self.ignored]
+        file = core.DIR_DATA / f"sheet-{cuts[0]:g}-{cuts[1]:g}.csv"
+        core.DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with file.open("w", newline="", encoding="utf-8") as out:
+            acceptance.write_sheet(self.latest, issues, cuts, out)
+        self.notify(f"Saved {file}")
 
     @on(Input.Submitted, "#filter")
     def filter_submitted(self) -> None:

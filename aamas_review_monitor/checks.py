@@ -516,9 +516,11 @@ def meta_vs_ratings(paper: dict, ctx: Context) -> list[Finding]:
         return []
     low, high = means[len(means) // 4], means[-(len(means) // 4) - 1]
     if recommendation == "Strong Accept" and mean < low:
-        return [Finding(YELLOW, f"Strong Accept, but mean rating {mean:.1f} is in your bottom 25%")]
+        return [
+            Finding(YELLOW, f"SPC: Strong Accept, mean rating {mean:.1f} in the AC's bottom 25%")
+        ]
     if recommendation == "Reject" and mean > high:
-        return [Finding(YELLOW, f"Reject, but mean rating {mean:.1f} is in your top 25%")]
+        return [Finding(YELLOW, f"SPC: Reject, mean rating {mean:.1f} in the AC's top 25%")]
     return []
 
 

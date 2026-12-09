@@ -344,6 +344,20 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   ways, best scored first; beside it, counts and rates out of the active papers (withdrawn and
   desk-rejected ones left out), the papers where the two ways differ, and how many papers score
   at least each cut-off, by half points. Arithmetic on your snapshot only: no decisions suggested.
+  Cut-offs take decimals (scores compare as shown, to two decimals: the default 5.67 takes
+  ratings 5, 6, 6). `z` writes `sheet-MAIN-FINDINGS.csv` in the data folder, one per pair of
+  cut-offs: columns E-K of the PCs' AC spreadsheet, every paper by number, by fixed rules.
+  Recommendations (SPC, AC): the meta-review's, else the reviewers' at the cut-offs (AC
+  "Undecided" without ratings, never Findings when the authors opted out). Issue, first that
+  holds: *Procedural issue* (missing meta-review or recommendation, Findings against the
+  authors' choice), *Scientific disagreement* (`disagreement`, `meta_vs_ratings`), *Review
+  quality* (short, recycled, generated-looking reviews, low confidence), *Borderline* (SPC and
+  reviewers differ, or the paper is accepted although the PCs' relaxed rule, at most one 5 and
+  all else 6 or more, rejects it). Main concern: every such message. Discussion: *Written
+  clarification* for procedural or borderline cases (status *To discuss*), *Information only*
+  for other issues; never *Meeting*, which is yours to pick. Status: *Open* while the
+  meta-review is pending, else *Resolved*; withdrawn and desk-rejected papers get their
+  administrative status. Ignored issues are left out.
 
 **Labels are how the scores get better.** A labelled paper joins its area's vectors (never
 when it is itself scored), and every rubric edit is measured against the labels, so you can
@@ -389,6 +403,7 @@ which likewise offers the current tab's actions:
 | `h` | Choose the areas the Areas tab shows (kept with the sort order in `areas-view.json`) |
 | `b` / `y` | Label the selected paper's area: pick it (best first, with shares) / confirm its best area (Areas tab) |
 | `ctrl+s` / `ctrl+r` | Save the edited rubric and show what it changed / drop the unsaved edits (Rubrics tab) |
+| `z` | Write the PCs' AC spreadsheet columns as CSV at the typed cut-offs (Acceptance tab) |
 | `t` | Switch between the Papers, SPCs, History, Areas, Reviews, Rubrics and Acceptance tabs |
 | `s` | Sync with OpenReview |
 | `l` | Legend of all checks; type to filter them, Esc closes |
