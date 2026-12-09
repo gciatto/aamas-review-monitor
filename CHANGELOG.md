@@ -1,3 +1,22 @@
+## [1.12.0](https://github.com/gciatto/aamas-review-monitor/compare/1.11.0...1.12.0) (2026-12-09)
+
+### Features
+
+* **checks:** follow the AAMAS 2027 post-rebuttal rules ([28ee59f](https://github.com/gciatto/aamas-review-monitor/commit/28ee59f58cb41d936f18dbd28b85fe56d7855ec7))
+* **comments:** add a template for undiscussed disagreements ([a7b3606](https://github.com/gciatto/aamas-review-monitor/commit/a7b3606d2509a6c42cbfd40d1474cbc224410ab9))
+* **comments:** add templates for quiet discussions and missing acknowledgements ([a2936c5](https://github.com/gciatto/aamas-review-monitor/commit/a2936c5fdb8bb042ca8cc91030904f4d9c1b123c))
+
+### Dependency updates
+
+* **deps:** update dependency semantic-release-preconfigured-conventional-commits to v1.1.160 ([#7](https://github.com/gciatto/aamas-review-monitor/issues/7)) ([4f880b1](https://github.com/gciatto/aamas-review-monitor/commit/4f880b1ba0390552f007003ffdbfbb6d1164fc50))
+* **deps:** update dependency semantic-release-preconfigured-conventional-commits to v1.1.161 ([#9](https://github.com/gciatto/aamas-review-monitor/issues/9)) ([1f2b240](https://github.com/gciatto/aamas-review-monitor/commit/1f2b2408e2510752d537969b958f569a42600c19))
+* **deps:** update node.js to 26.14 ([#11](https://github.com/gciatto/aamas-review-monitor/issues/11)) ([915004a](https://github.com/gciatto/aamas-review-monitor/commit/915004a73972553e181afcde23d4abcb0fd6cfc6))
+
+### Build and continuous integration
+
+* **deps:** update astral-sh/setup-uv action to v10.4.0 ([#8](https://github.com/gciatto/aamas-review-monitor/issues/8)) ([d666982](https://github.com/gciatto/aamas-review-monitor/commit/d666982650dfb59751dccb135c23dede511a95b5))
+* **deps:** update astral-sh/setup-uv action to v10.4.2 ([#10](https://github.com/gciatto/aamas-review-monitor/issues/10)) ([b8696ad](https://github.com/gciatto/aamas-review-monitor/commit/b8696adcb176c2098cb9a457158ea0bd20c0fbc5))
+
 ## [1.11.0](https://github.com/gciatto/aamas-review-monitor/compare/1.10.0...1.11.0) (2026-11-17)
 
 ### Features
