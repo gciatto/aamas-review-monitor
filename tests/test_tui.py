@@ -793,7 +793,11 @@ def test_areas_tab_scores_sorts_hides_and_explains(monkeypatch):
             await pilot.click("#marks-apply")
             labels = [str(c.label) for c in table.columns.values()]
             assert "LEARN" not in labels and labels[-1] == "ROBOT ▲1"
-            assert core.areas_view() == {"hidden": ["LEARN"], "sort": [("ROBOT", False)]}
+            assert core.areas_view() == {
+                "hidden": ["LEARN"],
+                "sort": [("ROBOT", False)],
+                "mine": "",
+            }
 
             # a sync that changes #1's abstract: scores again from the cache, #1 unscored
             def sync(config, client=None, progress=None):
@@ -1144,5 +1148,9 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             assert first[:4] == ["1", "Other", "Proceedings", "Reject"]
             assert first[4].startswith("labelled LEARN by the AC, not GAAI; rejected for the")
             assert first[6] == "To discuss"
+            assert core.areas_view()["mine"] == "GAAI"  # kept across restarts
+            best = app.query_one("#acceptance").get_column_at(6)
+            assert "LEARN" in map(str, best)  # #1, labelled outside GAAI
+            assert "Meta-reviews' recommendations, outside GAAI rejected" in panel()
 
     asyncio.run(scenario())

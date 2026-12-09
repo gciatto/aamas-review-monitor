@@ -246,11 +246,16 @@ def ignore(keys: set[tuple[int, str]], undo: bool = False) -> set[tuple[int, str
 
 
 def areas_view() -> dict:
-    """The area view's settings: `hidden` area codes, `sort` as [column, descending] pairs."""
+    """The area view's settings: `hidden` area codes, `sort` as [column, descending] pairs,
+    `mine` the AC's own area ("": none chosen)."""
     saved = (
         json.loads(FILE_AREAS_VIEW.read_text(encoding="utf-8")) if FILE_AREAS_VIEW.is_file() else {}
     )
-    return {"hidden": saved.get("hidden", []), "sort": [tuple(s) for s in saved.get("sort", [])]}
+    return {
+        "hidden": saved.get("hidden", []),
+        "sort": [tuple(s) for s in saved.get("sort", [])],
+        "mine": saved.get("mine", ""),
+    }
 
 
 def save_areas_view(view: dict) -> None:

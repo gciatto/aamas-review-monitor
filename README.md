@@ -358,7 +358,10 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   for other issues; never *Meeting*, which is yours to pick. Status: *Open* while the
   meta-review is pending, else *Resolved*; withdrawn and desk-rejected papers get their
   administrative status. Ignored issues are left out. Pick **your area** above the table
-  (default `acceptance_area`, e.g. `"GAAI"`): papers better suited to another area, by your
+  (kept in `areas-view.json` across restarts; `acceptance_area`, e.g. `"GAAI"`, until you pick
+  one): the table's *Best area* column shows each paper's (your label, else its best share),
+  red when not yours, and the summary adds both ways' rates with those papers rejected. In the
+  spreadsheet, papers better suited to another area, by your
   label or else by their best area in the Areas tab's scores (cached ones load when you open
   the tab), get Issue *Other*, AC *Reject*, and the reason (each area with a larger share
   than yours, and yours, in percent). They go to *Written clarification* / *To discuss* only when something else would

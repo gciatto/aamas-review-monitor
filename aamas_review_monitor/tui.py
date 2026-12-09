@@ -340,8 +340,9 @@ class Monitor(App):
             "#", "Commented", "Review", "Score", "Alerts", "Words", "Rating", "Missing"
         )
         self.query_one("#acceptance", DataTable).add_columns(
-            "#", "Score", "Ratings (confidence)", "Findings", "Reviewers", "Meta-review"
-        )
+            "#", "Score", "Ratings (confidence)", "Findings", "Reviewers", "Meta-review",
+            "Best area",
+        )  # fmt: skip
         self.query_one("#rubrics", DataTable).add_columns(
             "Code", "Copy", "Topics", "Exemplars", "Rules", "Area"
         )
@@ -776,9 +777,31 @@ class Monitor(App):
         except ValueError:
             return None
 
+    @on(Select.Changed, "#accept-area")
+    def area_changed(self, event: Select.Changed) -> None:
+        mine = event.value if isinstance(event.value, str) else ""
+        if mine != self.area_view["mine"]:
+            self.area_view["mine"] = mine
+            core.save_areas_view(self.area_view)
+        self.fill_acceptance()
+
+    def off_area(self) -> tuple[str, dict[int, str], int]:
+        """The AC's area ("": none), why each active paper outside it belongs elsewhere, and
+        how many papers have neither area scores nor a label."""
+        area = self.query_one("#accept-area", Select).value
+        mine = area if isinstance(area, str) else ""
+        found, unscored = {}, 0
+        for p in acceptance.active(self.latest or {"papers": []}) if mine else []:
+            result = (self.area_results or {}).get(p["number"])
+            unscored += not (result or self.labels.get(p["number"]))
+            if why := acceptance.misfit(mine, result, self.labels.get(p["number"])):
+                found[p["number"]] = why
+        return mine, found, unscored
+
     def fill_acceptance(self) -> None:
-        """Both scenarios at the typed cut-offs: per paper, then the rates, the papers where
-        they differ, and how many papers each cut-off would take."""
+        """Both scenarios at the typed cut-offs: per paper (with its best area, red when not
+        the AC's), then the rates, also with the papers outside the AC's area rejected, the
+        papers where they differ, and how many papers each cut-off would take."""
         table, panel = self.query_one("#acceptance", DataTable), Text()
         table.clear()
         cuts = self.cuts()
@@ -796,8 +819,11 @@ class Monitor(App):
             acceptance.REJECT: Text("reject", GRAY),
             acceptance.NONE: Text("—", GRAY),
         }
+        mine, off_area, _ = self.off_area()
         outcomes = []
         for p in papers:
+            label, result = self.labels.get(p["number"]), (self.area_results or {}).get(p["number"])
+            best = label or (areas.ranking(result)[0] if result else "—")
             ours, meta = acceptance.by_reviewers(p, *cuts), acceptance.by_meta(p)
             outcomes.append((p["number"], ours, meta))
             value = acceptance.score(p)
@@ -813,15 +839,22 @@ class Monitor(App):
                 "no" if p.get("findings_opt_in") == "No" else "yes",
                 names[ours],
                 names[meta],
+                Text(best, "bold red") if p["number"] in off_area else best,
             )
         total = len(papers)
         panel.append(f"{total} active papers (withdrawn and desk rejected left out)\n", "bold")
         panel.append(f"Main track from {cuts[0]:g}, Findings from {cuts[1]:g}\n\n")
-        for title, column, missing in (
+        scenarios = [
             ("Reviewers' ratings, weighted by confidence", 1, "no ratings"),
             ("Meta-reviews' recommendations", 2, "no meta-review"),
-        ):
-            counted = acceptance.counts([o[column] for o in outcomes])
+        ]
+        if mine:
+            scenarios += [(f"{t}, outside {mine} rejected", c, m) for t, c, m in scenarios]
+        for title, column, missing in scenarios:
+            outside = title.endswith(" rejected")
+            counted = acceptance.counts(
+                [acceptance.REJECT if outside and o[0] in off_area else o[column] for o in outcomes]
+            )
             panel.append(f"{title}\n", "bold underline")
             for outcome, label in (
                 (acceptance.MAIN, "Main track"),
@@ -849,14 +882,7 @@ class Monitor(App):
             self.notify("Needs a snapshot and two numbers as cut-offs", severity="error")
             return
         issues = [i for i in self.issues if (i.number, i.code) not in self.ignored]
-        area = self.query_one("#accept-area", Select).value
-        mine = area if isinstance(area, str) else ""
-        off_area, unscored = {}, 0
-        for p in acceptance.active(self.latest) if mine else []:
-            result = (self.area_results or {}).get(p["number"])
-            unscored += not (result or self.labels.get(p["number"]))
-            if why := acceptance.misfit(mine, result, self.labels.get(p["number"])):
-                off_area[p["number"]] = why
+        mine, off_area, unscored = self.off_area()
         name = f"sheet-{cuts[0]:g}-{cuts[1]:g}" + (f"-{mine}" if mine else "")
         file = core.DIR_DATA / f"{name}.csv"
         core.DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -1362,6 +1388,7 @@ class Monitor(App):
             )
             self.area_codes = list(rubrics)
             self.fill_areas()
+            self.fill_acceptance()  # its best areas
             if failures and not cache_only:
                 more = f" (and {len(failures) - 1} more)" if len(failures) > 1 else ""
                 self.notify(f"Not scored: {failures[0]}{more}", severity="warning")
@@ -1732,7 +1759,7 @@ class Monitor(App):
             note.update(Text(str(e), "red"))
             return
         select = self.query_one("#accept-area", Select)
-        chosen = select.value if select.value in self.rubrics else self.config["acceptance_area"]
+        chosen = self.area_view["mine"] or self.config["acceptance_area"]
         select.set_options((code, code) for code in self.rubrics)
         if chosen in self.rubrics:
             select.value = chosen
