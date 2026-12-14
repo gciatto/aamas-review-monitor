@@ -368,6 +368,11 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   accept them (the SPC, your cut-offs, or the PCs' relaxed rule), and the concern says which.
   Papers without area scores or a label are left as they are: label the misplaced ones (`b`)
   to override the scores. The file is then `sheet-MAIN-FINDINGS-AREA.csv`.
+  **Pangram** columns show the PCs' generated-text verdicts (prediction and confidence) for
+  each paper's full text and abstract: put their CSV export of Pangram's results (columns
+  `base_paper_id`, `document_type`, `prediction`, `confidence`) in the data folder's `pangram/`
+  (every CSV there loads at start and on `r`, later names win). Shown only, never in the
+  spreadsheet nor the checks.
 
 **Labels are how the scores get better.** A labelled paper joins its area's vectors (never
 when it is itself scored), and every rubric edit is measured against the labels, so you can
@@ -557,7 +562,7 @@ elsewhere.
   which entries of the marker lists a review matches.
 - Paper content, reviews, PDFs, extracted text and document check results are cached in
   `~/.aamas-review-monitor/papers/`, what the app sent in `history.jsonl` next to it, the issues you ignore in `ignored.json`, your copies of the area rubrics in `rubrics/` and of the review rubric in `review-rubric.yaml`, your
-  area labels in `labels.json`, and the embeddings (with the text embedded) in `cache/embeddings/`.
+  area labels in `labels.json`, the PCs' Pangram results in `pangram/`, and the embeddings (with the text embedded) in `cache/embeddings/`.
 - **Run it in your own terminal, not through an AI coding assistant.** Its output and its cache
   hold submissions, reviews and the identities of reviewers and SPCs.
 - The project is developed and tested only on synthetic data. The screenshots above are

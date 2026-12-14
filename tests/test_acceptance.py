@@ -103,3 +103,20 @@ def test_off_area_papers_are_rejected_and_discussed_only_when_otherwise_accepted
     assert row(paper(2, ratings=(3, 3, 4), meta=meta("Reject", "Reject")))[1:] == [
         "Other", "Reject", "Reject", why, "None", "Resolved", "",
     ]  # fmt: skip
+
+
+PANGRAM = """paper_id,base_paper_id,document_type,prediction,confidence,headline
+Paper-1,1,full_paper,AI,High,"AI, mostly"
+1,1,abstract,Mixed,Low,x
+Paper-x,x,full_paper,AI,High,no number
+"""
+
+
+def test_pangram_verdicts_by_paper_and_document_later_files_win(tmp_path):
+    old, new = tmp_path / "a.csv", tmp_path / "b.csv"
+    old.write_text(PANGRAM)
+    new.write_text("base_paper_id,document_type,prediction,confidence\n1,abstract,Human,High\n")
+    assert acceptance.pangram([old]) == {
+        1: {"full_paper": ("AI", "High"), "abstract": ("Mixed", "Low")}
+    }
+    assert acceptance.pangram([old, new])[1]["abstract"] == ("Human", "High")

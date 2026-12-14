@@ -40,3 +40,4 @@ def private_data(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(core, "DIR_EMBEDDINGS", data / "cache" / "embeddings")
     monkeypatch.setattr(core, "FILE_AREAS_VIEW", data / "areas-view.json")
     monkeypatch.setattr(core, "FILE_LABELS", data / "labels.json")
+    monkeypatch.setattr(core, "DIR_PANGRAM", data / "pangram")

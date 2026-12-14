@@ -20,7 +20,7 @@ from urllib3.connectionpool import ConnectionPool
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
-from aamas_review_monitor import documents, logger, papers
+from aamas_review_monitor import acceptance, documents, logger, papers
 from aamas_review_monitor.checks import Issue, check
 from aamas_review_monitor.collector import fetch, snapshot
 from aamas_review_monitor.resources import FILE_CONFIG
@@ -37,6 +37,7 @@ FILE_REVIEW_RUBRIC = DIR_DATA / "review-rubric.yaml"  # the AC's copy of the rev
 DIR_EMBEDDINGS = DIR_DATA / "cache" / "embeddings"  # one YAML per model and text
 FILE_AREAS_VIEW = DIR_DATA / "areas-view.json"  # areas hidden from the view, its sort order
 FILE_LABELS = DIR_DATA / "labels.json"  # the area the AC gives each paper: {number: code}
+DIR_PANGRAM = DIR_DATA / "pangram"  # the PCs' CSV exports of Pangram's results
 
 
 def load_config() -> dict:
@@ -276,6 +277,11 @@ def label(number: int, code: str | None) -> dict[int, str]:
     DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
     FILE_LABELS.write_text(json.dumps(found, indent=1), encoding="utf-8")
     return found
+
+
+def pangram() -> dict[int, dict[str, tuple[str, str]]]:
+    """Pangram's verdicts from every CSV in DIR_PANGRAM, by name (later files win)."""
+    return acceptance.pangram(sorted(DIR_PANGRAM.glob("*.csv")))
 
 
 def records(*numbers: int) -> list[dict]:

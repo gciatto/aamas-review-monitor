@@ -5,6 +5,7 @@ picks the cut-offs and the area, and reviews the spreadsheet before sharing it."
 
 import csv
 import math
+from pathlib import Path
 from typing import IO
 
 from aamas_review_monitor import areas
@@ -44,6 +45,20 @@ def by_meta(paper: dict) -> str:
     if _accepts(meta.get("proceedings")):
         return MAIN
     return FINDINGS if _accepts(meta.get("findings")) else REJECT
+
+
+def pangram(files: list[Path]) -> dict[int, dict[str, tuple[str, str]]]:
+    """Pangram's (prediction, confidence) per paper number and document type ("full_paper",
+    "abstract"), from the PCs' CSV exports of its results; later files win."""
+    found: dict[int, dict[str, tuple[str, str]]] = {}
+    for file in files:
+        with file.open(newline="", encoding="utf-8-sig") as rows:
+            for row in csv.DictReader(rows):
+                number = (row.get("base_paper_id") or "").strip()
+                if number.isdigit():
+                    verdict = (row.get("prediction") or "?", row.get("confidence") or "?")
+                    found.setdefault(int(number), {})[row.get("document_type") or ""] = verdict
+    return found
 
 
 def active(snapshot: dict) -> list[dict]:

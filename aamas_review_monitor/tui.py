@@ -217,6 +217,7 @@ class Monitor(App):
         self.area_about = ""  # model, included data, rubrics' version
         self.area_view = core.areas_view()
         self.labels = core.labels()  # the area the AC gave each paper
+        self.pangram: dict[int, dict[str, tuple[str, str]]] = {}  # the PCs' Pangram verdicts
         self.rubrics: dict[str, dict] = {}  # as saved
         self.rubric_drafts: dict[str, str] = {}  # unsaved edits, by code
         self.rubric_code: str | None = None  # the one in the editor
@@ -341,7 +342,7 @@ class Monitor(App):
         )
         self.query_one("#acceptance", DataTable).add_columns(
             "#", "Score", "Ratings (confidence)", "Findings", "Reviewers", "Meta-review",
-            "Best area",
+            "Best area", "Pangram paper", "Pangram abstract",
         )  # fmt: skip
         self.query_one("#rubrics", DataTable).add_columns(
             "Code", "Copy", "Topics", "Exemplars", "Rules", "Area"
@@ -357,6 +358,7 @@ class Monitor(App):
 
     def action_reload(self) -> None:
         state = core.current(self.config)
+        self.pangram = core.pangram()
         self.latest, self.inspected, self.ignored = state.latest, state.inspected, state.ignored
         self.papers = state.latest["papers"] if state.latest else []
         if state.latest is None:
@@ -820,6 +822,13 @@ class Monitor(App):
             acceptance.NONE: Text("—", GRAY),
         }
         mine, off_area, _ = self.off_area()
+        colors = {"AI": "bold red", "Mixed": "yellow"}
+
+        def detected(number: int, kind: str) -> Text:
+            prediction, confidence = self.pangram.get(number, {}).get(kind, ("—", ""))
+            shown = f"{prediction} ({confidence})" if confidence else prediction
+            return Text(shown, colors.get(prediction, GRAY if not confidence else ""))
+
         outcomes = []
         for p in papers:
             label, result = self.labels.get(p["number"]), (self.area_results or {}).get(p["number"])
@@ -840,11 +849,20 @@ class Monitor(App):
                 names[ours],
                 names[meta],
                 Text(best, "bold red") if p["number"] in off_area else best,
+                detected(p["number"], "full_paper"),
+                detected(p["number"], "abstract"),
                 key=str(p["number"]),
             )
         total = len(papers)
         panel.append(f"{total} active papers (withdrawn and desk rejected left out)\n", "bold")
-        panel.append(f"Main track from {cuts[0]:g}, Findings from {cuts[1]:g}\n\n")
+        panel.append(f"Main track from {cuts[0]:g}, Findings from {cuts[1]:g}\n")
+        known = sum(p["number"] in self.pangram for p in papers)
+        panel.append(
+            f"Pangram: {known} of them, from the CSVs in {core.DIR_PANGRAM}\n\n"
+            if self.pangram
+            else f"Pangram: none, put the PCs' CSV export in {core.DIR_PANGRAM}\n\n",
+            "dim",
+        )
         scenarios = [
             ("Reviewers' ratings, weighted by confidence", 1, "no ratings"),
             ("Meta-reviews' recommendations", 2, "no meta-review"),

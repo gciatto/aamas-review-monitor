@@ -1121,6 +1121,10 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
     ]
     snapshot = {"taken_at": "2026-12-09T08:00:00", "papers": papers}
     (tmp_path / "2026-12-09T080000.json").write_text(json.dumps(snapshot))
+    from tests.test_acceptance import PANGRAM
+
+    core.DIR_PANGRAM.mkdir(parents=True)
+    (core.DIR_PANGRAM / "pcs.csv").write_text(PANGRAM)
 
     async def scenario():
         app = Monitor(CONFIG | {"acceptance_main_min": 6, "acceptance_findings_min": 5})
@@ -1154,6 +1158,10 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             assert core.areas_view()["mine"] == "GAAI"  # kept across restarts
             best = app.query_one("#acceptance").get_column_at(6)
             assert "LEARN" in map(str, best)  # #1, labelled outside GAAI
+            table = app.query_one("#acceptance")
+            assert [str(c) for c in table.get_row_at(0)[7:]] == ["AI (High)", "Mixed (Low)"]
+            assert str(table.get_row_at(1)[7]) == "—"  # #2: not in the CSV
+            assert "Pangram: 1 of them" in panel()
             assert "Meta-reviews' recommendations, outside GAAI rejected" in panel()
             app.query_one("#acceptance").focus()
             await pilot.press("o")  # best scored first: #1
