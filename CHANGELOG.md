@@ -1,3 +1,24 @@
+## [1.13.0](https://github.com/gciatto/aamas-review-monitor/compare/1.12.0...1.13.0) (2026-12-14)
+
+### Features
+
+* **tui:** add an Acceptance tab for cut-off simulations ([15dc7c1](https://github.com/gciatto/aamas-review-monitor/commit/15dc7c1369134c4619c9814faad4ed14114d04e5))
+* **tui:** export picked columns of the Acceptance tab, with review history and paper text ([e77acdf](https://github.com/gciatto/aamas-review-monitor/commit/e77acdffd768b5818a54cd972a81ebd1fb1f2ced))
+* **tui:** export the PCs' AC spreadsheet from the Acceptance tab ([87ada8e](https://github.com/gciatto/aamas-review-monitor/commit/87ada8ecb2b3883fe799b14773c60a7fb7f0cb72))
+* **tui:** open the selected paper with o from every tab listing papers ([d0604e3](https://github.com/gciatto/aamas-review-monitor/commit/d0604e3a255c96301971117f9d62f380e9142dda))
+* **tui:** reject papers outside the AC's area in the spreadsheet export ([a675fe8](https://github.com/gciatto/aamas-review-monitor/commit/a675fe88af57b12d8f7d950675acbf39ada419b6))
+* **tui:** show best areas and area-reject rates in the Acceptance tab ([ce4d926](https://github.com/gciatto/aamas-review-monitor/commit/ce4d92698a8b1f06ff8d13a6824fc7a0e1749471))
+* **tui:** show Pangram's AI share beside its verdicts ([be927a8](https://github.com/gciatto/aamas-review-monitor/commit/be927a85173a02d0036d2c06e8b042375409d6c4))
+* **tui:** show the PCs' Pangram verdicts in the Acceptance tab ([7a95fd7](https://github.com/gciatto/aamas-review-monitor/commit/7a95fd7f2a7268fd1ef8479901c4282e6ed468f1))
+
+### Dependency updates
+
+* **deps:** update node.js to 26.15 ([#12](https://github.com/gciatto/aamas-review-monitor/issues/12)) ([14c563d](https://github.com/gciatto/aamas-review-monitor/commit/14c563d6a278a0650b9d87fdac3cb950d17ad6d2))
+
+### Bug Fixes
+
+* import core without a circular import through acceptance ([596449f](https://github.com/gciatto/aamas-review-monitor/commit/596449fa9f24f00a9dc19f7e28e02b89d15de045))
+
 ## [1.12.0](https://github.com/gciatto/aamas-review-monitor/compare/1.11.0...1.12.0) (2026-12-09)
 
 ### Features
