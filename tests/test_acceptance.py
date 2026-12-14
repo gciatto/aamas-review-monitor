@@ -105,10 +105,10 @@ def test_off_area_papers_are_rejected_and_discussed_only_when_otherwise_accepted
     ]  # fmt: skip
 
 
-PANGRAM = """paper_id,base_paper_id,document_type,prediction,confidence,headline
-Paper-1,1,full_paper,AI,High,"AI, mostly"
-1,1,abstract,Mixed,Low,x
-Paper-x,x,full_paper,AI,High,no number
+PANGRAM = """paper_id,base_paper_id,document_type,prediction,ai_percent,confidence,headline
+Paper-1,1,full_paper,AI,99.4,High,"AI, mostly"
+1,1,abstract,Mixed,,Low,x
+Paper-x,x,full_paper,AI,100,High,no number
 """
 
 
@@ -117,6 +117,6 @@ def test_pangram_verdicts_by_paper_and_document_later_files_win(tmp_path):
     old.write_text(PANGRAM)
     new.write_text("base_paper_id,document_type,prediction,confidence\n1,abstract,Human,High\n")
     assert acceptance.pangram([old]) == {
-        1: {"full_paper": ("AI", "High"), "abstract": ("Mixed", "Low")}
+        1: {"full_paper": ("AI", "High", 99.4), "abstract": ("Mixed", "Low", None)}
     }
-    assert acceptance.pangram([old, new])[1]["abstract"] == ("Human", "High")
+    assert acceptance.pangram([old, new])[1]["abstract"] == ("Human", "High", None)

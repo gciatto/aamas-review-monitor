@@ -47,16 +47,20 @@ def by_meta(paper: dict) -> str:
     return FINDINGS if _accepts(meta.get("findings")) else REJECT
 
 
-def pangram(files: list[Path]) -> dict[int, dict[str, tuple[str, str]]]:
-    """Pangram's (prediction, confidence) per paper number and document type ("full_paper",
+def pangram(files: list[Path]) -> dict[int, dict[str, tuple[str, str, float | None]]]:
+    """Pangram's (prediction, confidence, AI percent or None) per paper number and document type ("full_paper",
     "abstract"), from the PCs' CSV exports of its results; later files win."""
-    found: dict[int, dict[str, tuple[str, str]]] = {}
+    found: dict[int, dict[str, tuple[str, str, float | None]]] = {}
     for file in files:
         with file.open(newline="", encoding="utf-8-sig") as rows:
             for row in csv.DictReader(rows):
                 number = (row.get("base_paper_id") or "").strip()
                 if number.isdigit():
-                    verdict = (row.get("prediction") or "?", row.get("confidence") or "?")
+                    try:
+                        share: float | None = float(row.get("ai_percent") or "")
+                    except ValueError:
+                        share = None
+                    verdict = (row.get("prediction") or "?", row.get("confidence") or "?", share)
                     found.setdefault(int(number), {})[row.get("document_type") or ""] = verdict
     return found
 

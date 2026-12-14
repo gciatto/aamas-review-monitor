@@ -218,7 +218,9 @@ class Monitor(App):
         self.area_about = ""  # model, included data, rubrics' version
         self.area_view = core.areas_view()
         self.labels = core.labels()  # the area the AC gave each paper
-        self.pangram: dict[int, dict[str, tuple[str, str]]] = {}  # the PCs' Pangram verdicts
+        self.pangram: dict[
+            int, dict[str, tuple[str, str, float | None]]
+        ] = {}  # the PCs' Pangram verdicts
         self.rubrics: dict[str, dict] = {}  # as saved
         self.rubric_drafts: dict[str, str] = {}  # unsaved edits, by code
         self.rubric_code: str | None = None  # the one in the editor
@@ -826,9 +828,13 @@ class Monitor(App):
         colors = {"AI": "bold red", "Mixed": "yellow"}
 
         def detected(number: int, kind: str) -> Text:
-            prediction, confidence = self.pangram.get(number, {}).get(kind, ("—", ""))
-            shown = f"{prediction} ({confidence})" if confidence else prediction
-            return Text(shown, colors.get(prediction, GRAY if not confidence else ""))
+            found = self.pangram.get(number, {}).get(kind)
+            if not found:
+                return Text("—", GRAY)
+            prediction, confidence, share = found
+            # padded: sorting the column as text orders it by the AI share
+            shown = ("" if share is None else f"{share:3.0f}% ") + f"{prediction} ({confidence})"
+            return Text(shown, colors.get(prediction, ""))
 
         outcomes = []
         for p in papers:

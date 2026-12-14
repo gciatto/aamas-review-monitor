@@ -1163,7 +1163,7 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             best = app.query_one("#acceptance").get_column_at(6)
             assert "LEARN" in map(str, best)  # #1, labelled outside GAAI
             table = app.query_one("#acceptance")
-            assert [str(c) for c in table.get_row_at(0)[7:]] == ["AI (High)", "Mixed (Low)"]
+            assert [str(c) for c in table.get_row_at(0)[7:]] == [" 99% AI (High)", "Mixed (Low)"]
             assert str(table.get_row_at(1)[7]) == "—"  # #2: not in the CSV
             assert "Pangram: 1 of them" in panel()
             # custom columns: some of the table's, and the review history of #1 (cached)

@@ -368,9 +368,9 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   accept them (the SPC, your cut-offs, or the PCs' relaxed rule), and the concern says which.
   Papers without area scores or a label are left as they are: label the misplaced ones (`b`)
   to override the scores. The file is then `sheet-MAIN-FINDINGS-AREA.csv`.
-  **Pangram** columns show the PCs' generated-text verdicts (prediction and confidence) for
+  **Pangram** columns show the PCs' generated-text verdicts (AI share in percent, prediction and confidence) for
   each paper's full text and abstract: put their CSV export of Pangram's results (columns
-  `base_paper_id`, `document_type`, `prediction`, `confidence`) in the data folder's `pangram/`
+  `base_paper_id`, `document_type`, `prediction`, `confidence`, optionally `ai_percent`) in the data folder's `pangram/`
   (every CSV there loads at start and on `r`, later names win). Shown only, never in the
   spreadsheet nor the checks.
   The other format, *columns you pick*, writes `table-MAIN-FINDINGS[-AREA].csv`: the table's

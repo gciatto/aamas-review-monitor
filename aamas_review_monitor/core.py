@@ -279,7 +279,7 @@ def label(number: int, code: str | None) -> dict[int, str]:
     return found
 
 
-def pangram() -> dict[int, dict[str, tuple[str, str]]]:
+def pangram() -> dict[int, dict[str, tuple[str, str, float | None]]]:
     """Pangram's verdicts from every CSV in DIR_PANGRAM, by name (later files win)."""
     from aamas_review_monitor import acceptance  # not at the top: its import chain needs core
 
