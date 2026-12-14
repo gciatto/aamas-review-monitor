@@ -38,6 +38,7 @@ DIR_EMBEDDINGS = DIR_DATA / "cache" / "embeddings"  # one YAML per model and tex
 FILE_AREAS_VIEW = DIR_DATA / "areas-view.json"  # areas hidden from the view, its sort order
 FILE_LABELS = DIR_DATA / "labels.json"  # the area the AC gives each paper: {number: code}
 FILE_PREFERENCES = DIR_DATA / "preferences.json"  # the AC's own outcome: {number: choice}
+FILE_NOTES = DIR_DATA / "notes.json"  # why the AC prefers it: {number: text}
 DIR_PANGRAM = DIR_DATA / "pangram"  # the PCs' CSV exports of Pangram's results
 
 
@@ -298,6 +299,16 @@ def preferences() -> dict[int, str]:
 def prefer(numbers: list[int], choice: str | None) -> dict[int, str]:
     """Sets the AC's preference for the papers (None: removes it); returns all preferences."""
     return _set_per_paper(FILE_PREFERENCES, numbers, choice)
+
+
+def notes() -> dict[int, str]:
+    """The AC's note on each paper they wrote one for: why they prefer its outcome."""
+    return _per_paper(FILE_NOTES)
+
+
+def note(numbers: list[int], text: str | None) -> dict[int, str]:
+    """Sets the AC's note on the papers (None or "": removes it); returns all notes."""
+    return _set_per_paper(FILE_NOTES, numbers, (text or "").strip() or None)
 
 
 def pangram() -> dict[int, dict[str, tuple[str, str, float | None]]]:

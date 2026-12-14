@@ -134,6 +134,8 @@ def test_the_acs_preference_decides_and_weak_or_disputed_ones_are_borderline(cap
         "Findings", "AC prefers Findings, SPC Proceedings; AC's preference for Findings is weak",
     ]  # fmt: skip
     assert row("main", "labelled LEARN by the AC, not GAAI")[3] == "Proceedings"  # not the area
+    noted = acceptance.sheet_row(p, [], 17 / 3, 5, None, "main", "strong rebuttal")
+    assert noted[1] == "None" and noted[4] == "AC: strong rebuttal" and noted[5] == "None"
     cli.main(["prefer", "weak_main", "1", "2"])
     cli.main(["prefer", "none", "2"])
     assert core.preferences() == {1: "weak_main"}
@@ -153,10 +155,18 @@ def test_preferences_import_from_main_and_findings_votes(tmp_path, capsys):
         1: "main", 2: "weak_main", 3: "weak_findings", 4: "reject",
     }  # fmt: skip
     file = tmp_path / "votes.csv"
-    file.write_text("paper_id,main,findings\n5,Reject,Accept\n")
-    cli.main(["prefer", "--csv", str(file)])
-    assert core.preferences() == {5: "findings"}
+    file.write_text("paper_id,main,findings,Why\n5,Reject,Accept,too narrow\n7,accept,,\n")
+    cli.main(["prefer", "--csv", str(file), "--notes-column", "why"])
+    assert core.preferences() == {5: "findings", 7: "main"}
+    assert core.notes() == {5: "too narrow"}
+    assert "1 notes from" in capsys.readouterr().out
+    cli.main(["prefer"])
+    assert "#5  findings  too narrow" in capsys.readouterr().out
+    file.write_text("id,motivation\n5,rebuttal\n8,weak\n")
+    cli.main(["prefer", "--csv", str(file), "--notes-only", "--notes-column", "motivation"])
+    assert core.notes() == {5: "rebuttal", 8: "weak"}
+    assert core.preferences() == {5: "findings", 7: "main"}  # kept
     file.write_text("paper_id,main,findings\n6,maybe,accept\n")
     with pytest.raises(SystemExit, match="'maybe' is none of"):
         cli.main(["prefer", "--csv", str(file)])
-    assert core.preferences() == {5: "findings"}  # nothing imported
+    assert core.preferences() == {5: "findings", 7: "main"}  # nothing imported

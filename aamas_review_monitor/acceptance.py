@@ -42,6 +42,20 @@ def from_votes(rows: list[list[str]]) -> dict[int, str]:
     return found
 
 
+def notes_from(rows: list[list[str]], column: str) -> dict[int, str] | None:
+    """The non-empty cells of the column named `column` in the header row (case ignored), by
+    paper number (first cell); None without such a column."""
+    header = [cell.strip().lower() for cell in rows[0]] if rows else []
+    if column.lower() not in header:
+        return None
+    at = header.index(column.lower())
+    return {
+        int(row[0]): row[at].strip()
+        for row in rows[1:]
+        if row and row[0].strip().isdigit() and len(row) > at and row[at].strip()
+    }
+
+
 def preferred(choice: str | None) -> str:
     """The outcome of the AC's preference (NONE without one)."""
     return choice.removeprefix("weak_") if choice else NONE
@@ -167,11 +181,13 @@ def sheet_row(
     findings_min: float,
     off_area: str | None = None,
     preference: str | None = None,
+    note: str | None = None,
 ) -> list:
     """One row of the PCs' spreadsheet, by fixed rules: the AC's `preference` when given, else
     Reject when `off_area` (why the paper belongs to another area), else the SPC's
     recommendation when there is a meta-review, else the reviewers' at the cut-offs; `issues`
-    are the paper's (code, message) pairs from the checks."""
+    are the paper's (code, message) pairs from the checks; the AC's `note` (why they prefer
+    it) leads the concerns."""
     status = paper.get("status", "active")
     if status != "active":
         done = "Desk rejected" if status == "Desk_Rejected" else "Withdrawn"
@@ -189,7 +205,8 @@ def sheet_row(
         elsewhere.append(f"reviewers' score {score(paper):.2f} gives {SHEET_LABELS[ours]}")
     if relaxed(paper):
         elsewhere.append("the PCs' relaxed rule accepts it")
-    concerns = {"Other": [off_area] if off_area else []}
+    concerns = {"AC": [f"AC: {note}"] if note else []}
+    concerns["Other"] = [off_area] if off_area else []
     if preference:
         ac = SHEET_LABELS[preferred(preference)]
     elif off_area:
@@ -208,10 +225,10 @@ def sheet_row(
         ratings = sorted(r["rating"] for r in paper["reviews"] if r["rating"] is not None)
         borderline.append(f"{ac} although the PCs' relaxed rule rejects it (ratings {ratings})")
     concerns["Borderline"] = borderline
-    issue = next((name for name, found in concerns.items() if found), "None")
+    issue = next((name for name, found in concerns.items() if found and name != "AC"), "None")
     clarify = concerns["Procedural issue"] or borderline or (off_area and elsewhere)
     # the area alone, when nothing would accept the paper, needs no discussion
-    others = any(found for name, found in concerns.items() if name != "Other")
+    others = any(found for name, found in concerns.items() if name not in ("AC", "Other"))
     actions = ["Chase SPC for the meta-review"] if meta == NONE else []
     actions += [SHEET_ACTIONS[c] for c, _ in issues if c in SHEET_ACTIONS]
     return [
@@ -233,10 +250,11 @@ def write_sheet(
     file: IO[str],
     off_area: dict[int, str] | None = None,
     preferences: dict[int, str] | None = None,
+    notes: dict[int, str] | None = None,
 ) -> None:
     """All the snapshot's papers by number, as rows of the PCs' spreadsheet; `issues` are the
     checks' Issue tuples, ignored ones left out; `off_area`: why papers belong elsewhere;
-    `preferences`: the AC's own, by paper."""
+    `preferences` and `notes`: the AC's own, by paper."""
     found: dict[int, list] = {}
     for i in issues:
         found.setdefault(i.number, []).append((i.code, i.message))
@@ -245,4 +263,5 @@ def write_sheet(
     for p in sorted(snapshot["papers"], key=lambda p: p["number"]):
         number = p["number"]
         why, mine = (off_area or {}).get(number), (preferences or {}).get(number)
-        writer.writerow(sheet_row(p, found.get(number, []), *cuts, why, mine))
+        said = (notes or {}).get(number)
+        writer.writerow(sheet_row(p, found.get(number, []), *cuts, why, mine, said))

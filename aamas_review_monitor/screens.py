@@ -406,6 +406,27 @@ class Review(ModalScreen["list[outreach.Item] | None"]):
         self.dismiss(self.items)
 
 
+class NoteForm(ModalScreen[str | None]):
+    """Edits the AC's note on papers: why they prefer the outcome; empty removes it."""
+
+    DEFAULT_CSS = "NoteForm {" + DIALOG_CSS + " width: 80; height: 20; padding: 1 2; } }"
+    BINDINGS = [("escape", "dismiss(None)", "Cancel")]
+
+    def __init__(self, scope: str, text: str) -> None:
+        super().__init__()
+        self.scope, self.text = scope, text
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Static(f"Your note on {self.scope}: why you prefer its outcome")
+            yield TextArea(self.text, id="note-text", soft_wrap=True)
+            yield Button("Save", id="note-save", variant="primary")
+
+    @on(Button.Pressed, "#note-save")
+    def save(self) -> None:
+        self.dismiss(self.query_one(TextArea).text)
+
+
 class Email(Screen[dict | None]):
     """Collects role, subject and body; a Confirm dialog follows before anything is sent."""
 

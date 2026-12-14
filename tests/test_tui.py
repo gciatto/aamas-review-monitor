@@ -1165,7 +1165,7 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             best = app.query_one("#acceptance").get_column_at(8)
             assert "LEARN" in map(str, best)  # #1, labelled outside GAAI
             table = app.query_one("#acceptance")
-            assert [str(c) for c in table.get_row_at(0)[9:]] == [" 99% AI (High)", "Mixed (Low)"]
+            assert [str(c) for c in table.get_row_at(0)[9:11]] == [" 99% AI (High)", "Mixed (Low)"]
             assert str(table.get_row_at(1)[9]) == "—"  # #2: not in the CSV
             assert "Pangram: 1 of them" in panel()
             # custom columns: some of the table's, and the review history of #1 (cached)
@@ -1202,5 +1202,20 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             assert "Rejected          3  100.0%" in panel().split("Your preferences")[1]
             await pilot.click("#prefer-none")
             assert core.preferences() == {}
+            # a note on the marked papers, then edited on one of them
+            await pilot.click("#note")
+            await until(pilot, lambda: isinstance(app.screen, tui.NoteForm))
+            app.screen.query_one("#note-text").text = "too narrow"
+            await pilot.click("#note-save")
+            assert core.notes() == {1: "too narrow", 2: "too narrow", 3: "too narrow"}
+            assert str(app.query_one("#acceptance").get_row_at(0)[11]) == "too narrow"
+            app.query_one("#acceptance").focus()
+            await pilot.press("asterisk")  # clears the marks: the selected paper only
+            await pilot.click("#note")
+            await until(pilot, lambda: isinstance(app.screen, tui.NoteForm))
+            assert app.screen.query_one("#note-text").text == "too narrow"
+            app.screen.query_one("#note-text").text = ""
+            await pilot.click("#note-save")
+            assert set(core.notes()) == {2, 3}
 
     asyncio.run(scenario())

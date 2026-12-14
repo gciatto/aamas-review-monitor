@@ -67,6 +67,7 @@ from aamas_review_monitor.screens import (
     Legend,
     Login,
     Marks,
+    NoteForm,
     Paper,
     Review,
     Templates,
@@ -220,6 +221,7 @@ class Monitor(App):
         self.area_view = core.areas_view()
         self.labels = core.labels()  # the area the AC gave each paper
         self.preferences = core.preferences()  # the outcome the AC prefers for each paper
+        self.ac_notes = core.notes()  # why the AC prefers each paper's outcome
         self.accept_marked: set[int] = set()  # Acceptance tab: papers to set a preference for
         self.pangram: dict[
             int, dict[str, tuple[str, str, float | None]]
@@ -307,6 +309,7 @@ class Monitor(App):
                             for choice in (*acceptance.PREFERENCES, "none"):
                                 name = choice.replace("_", " ")
                                 yield Button(name, id=f"prefer-{choice}", compact=True)
+                            yield Button("note…", id="note", compact=True)
                         yield DataTable(id="acceptance", cursor_type="row", zebra_stripes=True)
                     yield VerticalScroll(Static(id="accept-summary"), id="accept-panel")
         yield Footer(compact=True)
@@ -357,7 +360,7 @@ class Monitor(App):
         self.accept_mark_column = accepting.add_column("", width=1)
         accepting.add_columns(
             "#", "Score", "Ratings (confidence)", "Findings", "Reviewers", "Meta-review",
-            "Yours", "Best area", "Pangram paper", "Pangram abstract",
+            "Yours", "Best area", "Pangram paper", "Pangram abstract", "Note",
         )  # fmt: skip
         self.query_one("#rubrics", DataTable).add_columns(
             "Code", "Copy", "Topics", "Exemplars", "Rules", "Area"
@@ -880,6 +883,7 @@ class Monitor(App):
                 Text(best, "bold red") if p["number"] in off_area else best,
                 detected(p["number"], "full_paper"),
                 detected(p["number"], "abstract"),
+                self.ac_notes.get(p["number"], ""),
                 key=str(p["number"]),
             )
         total = len(papers)
@@ -1004,7 +1008,9 @@ class Monitor(App):
         file = core.DIR_DATA / f"sheet-{self.export_name()}.csv"
         core.DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
         with file.open("w", newline="", encoding="utf-8") as out:
-            acceptance.write_sheet(self.latest, issues, cuts, out, off_area, self.preferences)
+            acceptance.write_sheet(
+                self.latest, issues, cuts, out, off_area, self.preferences, self.ac_notes
+            )
         more = f"; {unscored} papers without area scores (Areas tab: k)" if unscored else ""
         self.notify(
             f"Saved {file}: {len(off_area)} papers outside {mine}{more}"
@@ -1144,11 +1150,27 @@ class Monitor(App):
         numbers = self.accept_numbers()
         if not numbers:
             return
+        if event.button.id == "note":
+            self.edit_note(numbers)
+            return
         choice = (event.button.id or "").removeprefix("prefer-")
         self.preferences = core.prefer(numbers, None if choice == "none" else choice)
         self.fill_acceptance()
         what = "no preference" if choice == "none" else choice.replace("_", " ")
         self.notify(f"{numbered(numbers).capitalize()}: {what}")
+
+    def edit_note(self, numbers: list[int]) -> None:
+        """Edits the note of the papers, starting from theirs when they all share one."""
+        shared = {self.ac_notes.get(n, "") for n in numbers}
+
+        def done(text: str | None) -> None:
+            if text is not None:
+                self.ac_notes = core.note(numbers, text)
+                self.fill_acceptance()
+                self.notify(f"{numbered(numbers).capitalize()}: note saved")
+
+        start = shared.pop() if len(shared) == 1 else ""
+        self.push_screen(NoteForm(numbered(numbers), start), done)
 
     def action_mark(self) -> None:
         if self.query_one(TabbedContent).active == "acceptance-tab":

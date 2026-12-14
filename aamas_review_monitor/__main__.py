@@ -197,7 +197,18 @@ def main(argv: list[str] | None = None) -> None:
         "--csv",
         type=Path,
         help="import from a CSV: paper number, main vote, findings vote (accept, weak_accept,"
-        " borderline, weak_reject, opted_out, reject); other columns ignored",
+        " borderline, weak_reject, opted_out, reject), then the notes column; others ignored",
+    )
+    prefer_cmd.add_argument(
+        "--notes-column",
+        default="notes",
+        metavar="NAME",
+        help="the CSV's column with your notes on why (default: notes)",
+    )
+    prefer_cmd.add_argument(
+        "--notes-only",
+        action="store_true",
+        help="import only the notes (paper number in the first column), keeping preferences",
     )
     for cmd in (email_cmd, outreach_cmd, comment_cmd):
         cmd.add_argument(
@@ -414,27 +425,44 @@ def main(argv: list[str] | None = None) -> None:
             core.label(args.number, None if args.undo else args.code)
         print("\n".join(f"#{n}  {c}" for n, c in core.labels().items()) or "No paper is labelled")
     elif args.command == "prefer":
-        if args.choice and not args.numbers:
-            sys.exit("Which papers? prefer CHOICE N [N ...]")
-        if args.choice:
-            core.prefer(args.numbers, None if args.choice == "none" else args.choice)
-        if args.csv:
-            with args.csv.open(newline="", encoding="utf-8-sig") as file:
-                try:
-                    imported = acceptance.from_votes(list(csv.reader(file)))
-                except ValueError as error:
-                    sys.exit(f"Nothing imported: {error}")
-            for choice in acceptance.PREFERENCES:
-                core.prefer([n for n, c in imported.items() if c == choice], choice)
-            print(f"Imported {len(imported)} preferences from {args.csv}")
-        preferred = core.preferences().items()
-        print("\n".join(f"#{n}  {c}" for n, c in preferred) or "No preference set")
+        prefer(args)
     elif args.command == "email":
         body = args.body.read_text(encoding="utf-8")
         drafts, unreachable = outreach.direct(
             load_records(*args.numbers), args.role, args.subject, body, config["deadline_reviews"]
         )
         send(config, drafts, unreachable, core.load_snapshots()[0], args.edit)
+
+
+def prefer(args: argparse.Namespace) -> None:
+    """Sets, imports and lists the AC's preferences and notes."""
+    if args.choice and not args.numbers:
+        sys.exit("Which papers? prefer CHOICE N [N ...]")
+    if args.choice:
+        core.prefer(args.numbers, None if args.choice == "none" else args.choice)
+    if args.csv:
+        with args.csv.open(newline="", encoding="utf-8-sig") as file:
+            rows = list(csv.reader(file))
+        try:
+            imported = {} if args.notes_only else acceptance.from_votes(rows)
+        except ValueError as error:
+            sys.exit(f"Nothing imported: {error}")
+        written = acceptance.notes_from(rows, args.notes_column)
+        for choice in acceptance.PREFERENCES:
+            core.prefer([n for n, c in imported.items() if c == choice], choice)
+        for number, text in (written or {}).items():
+            core.note([number], text)
+        print(
+            f"Imported {len(imported)} preferences and {len(written or {})} notes from"
+            f" {args.csv}" + ("" if written is not None else f" (no column {args.notes_column!r})")
+        )
+        return  # not the list: `prefer` alone shows it
+    preferred, notes = core.preferences(), core.notes()
+    listed = [
+        f"#{n}  {preferred.get(n, '-')}" + (f"  {notes[n]}" if n in notes else "")
+        for n in sorted(preferred.keys() | notes.keys())
+    ]
+    print("\n".join(listed) or "No preference set")
 
 
 def confirmed(preview: str, count: int, what: str) -> bool:
