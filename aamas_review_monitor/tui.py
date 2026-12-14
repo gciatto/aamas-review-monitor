@@ -1,5 +1,6 @@
 """Textual front end: the same checks and report as the CLI, as a filterable, sortable table."""
 
+import csv
 import logging
 import math
 import os
@@ -110,7 +111,7 @@ COMMANDS = [
     ("Confirm the best area", "Label the selected paper with its best area (Areas tab)  [y]", "confirm_area"),
     ("Save the rubric", "Check and save the edited rubric, then show what it changed (Rubrics tab)  [ctrl+s]", "save_rubric"),
     ("Revert the rubric", "Drop the unsaved edits of the rubric (Rubrics tab)  [ctrl+r]", "revert_rubric"),
-    ("Spreadsheet CSV", "Fill the PCs' AC spreadsheet (columns E-K) at the typed cut-offs, saved as sheet-MAIN-FINDINGS.csv (Acceptance tab)  [z]", "export_sheet"),
+    ("Spreadsheet CSV", "The PCs' AC spreadsheet (columns E-K) at the typed cut-offs, or the columns you pick of the table, title, abstract, authors, review history, paper text (Acceptance tab)  [z]", "export_sheet"),
     ("Switch tab", "Papers, SPCs, History, Areas, Reviews, Rubrics, Acceptance  [t]", "switch_tab"),
     ("Legend", "What each check verifies, with the current thresholds  [l]", "legend"),
 ]  # fmt: skip
@@ -897,13 +898,77 @@ class Monitor(App):
         self.query_one("#accept-summary", Static).update(panel)
 
     def action_export_sheet(self) -> None:
-        if self.latest is None or (cuts := self.cuts()) is None:
+        if self.latest is None or self.cuts() is None:
             self.notify("Needs a snapshot and two numbers as cut-offs", severity="error")
             return
+        formats = [
+            ("The PCs' AC spreadsheet (columns E-K)", "", "sheet"),
+            ("Columns you pick, as the table shows them", "", "custom"),
+        ]
+
+        def picked(choice: str | None) -> None:
+            if choice == "sheet":
+                self.export_sheet()
+            elif choice == "custom":
+                table = self.query_one("#acceptance", DataTable)
+                labels = [str(c.label) for c in table.columns.values()]
+                options = [(c, c, True) for c in labels] + [(c, c, False) for c in papers.EXTRAS]
+
+                def chosen(columns: set[str] | None) -> None:
+                    if columns:
+                        self.export_custom(labels, columns)
+
+                self.push_screen(Marks(options, "Columns to export", "Export", None), chosen)
+
+        self.push_screen(Actions("Export the Acceptance tab as CSV", formats), picked)
+
+    def export_name(self) -> str:
+        cuts, (mine, _, _) = self.cuts() or (0, 0), self.off_area()
+        return f"{cuts[0]:g}-{cuts[1]:g}" + (f"-{mine}" if mine else "")
+
+    def export_custom(self, labels: list[str], chosen: set[str]) -> None:
+        """The table's rows, in its order, with the chosen columns of the table, then of
+        papers.EXTRAS from the cached records (empty for papers not cached)."""
+        columns = [c for c in (*labels, *papers.EXTRAS) if c in chosen]
+        table = self.query_one("#acceptance", DataTable)
+        file = core.DIR_DATA / f"table-{self.export_name()}.csv"
+        core.DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+        uncached = no_pdf = 0
+        with file.open("w", newline="", encoding="utf-8") as out:
+            writer = csv.writer(out)
+            writer.writerow(columns)
+            for row in table.ordered_rows:
+                cells = dict(zip(labels, map(str, table.get_row(row.key))))
+                record = None
+                if chosen & set(papers.EXTRAS):
+                    try:
+                        (record,) = core.records(int(row.key.value or 0))
+                    except FileNotFoundError:
+                        uncached += 1
+                values = [
+                    cells[c]
+                    if c in cells
+                    else papers.extra(record, c, self.config, core.DIR_PAPERS)
+                    if record
+                    else ""
+                    for c in columns
+                ]
+                no_pdf += (
+                    bool(record)
+                    and "Paper text" in chosen
+                    and not values[columns.index("Paper text")]
+                )
+                writer.writerow(values)
+        missing = [f"{uncached} papers not cached (sync)"] * bool(uncached)
+        missing += [f"{no_pdf} PDFs not downloaded (Papers tab: p)"] * bool(no_pdf)
+        self.notify(f"Saved {file}" + (": " + ", ".join(missing) if missing else ""))
+
+    def export_sheet(self) -> None:
+        cuts = self.cuts()
+        assert self.latest is not None and cuts is not None
         issues = [i for i in self.issues if (i.number, i.code) not in self.ignored]
         mine, off_area, unscored = self.off_area()
-        name = f"sheet-{cuts[0]:g}-{cuts[1]:g}" + (f"-{mine}" if mine else "")
-        file = core.DIR_DATA / f"{name}.csv"
+        file = core.DIR_DATA / f"sheet-{self.export_name()}.csv"
         core.DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
         with file.open("w", newline="", encoding="utf-8") as out:
             acceptance.write_sheet(self.latest, issues, cuts, out, off_area)

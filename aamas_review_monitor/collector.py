@@ -119,7 +119,7 @@ def fingerprint(text: str, size: int = 32) -> list[int]:
     return [min(zlib.crc32(f"{k}:{s}".encode()) for s in shingles) for k in range(size)]
 
 
-def _role(record: dict, signature: str) -> str:
+def role(record: dict, signature: str) -> str:
     name = signature.removeprefix(record["prefix"])
     names = record["names"]
     if name.startswith(names.get("reviewers_anon", "Reviewer_")):
@@ -156,7 +156,7 @@ def summarize(record: dict, config: dict) -> dict:
 
     meta = replies(record, "meta_review")
     comments = replies(record, "Official_Comment")
-    by_sac = {r.get("replyto") for r in comments if _role(record, r["signatures"][0]) == "sac"}
+    by_sac = {r.get("replyto") for r in comments if role(record, r["signatures"][0]) == "sac"}
     # authors may edit rebuttals until the deadline: the last edit counts
     rebuttals = [_date(r, "tmdate", "mdate", "cdate") for r in replies(record, "Rebuttal")]
     venueid = str(_value(record["content"], "venueid") or "")
@@ -204,14 +204,14 @@ def summarize(record: dict, config: dict) -> dict:
         "posts": [
             {
                 "who": person(record, r["signatures"][0]),
-                "role": _role(record, r["signatures"][0]),
+                "role": role(record, r["signatures"][0]),
                 "date": _date(r, "cdate", "tcdate"),
                 # for the SACs only, and no SAC comment replies to it
-                "unanswered": _role(record, r["signatures"][0]) != "sac"
+                "unanswered": role(record, r["signatures"][0]) != "sac"
                 and _to_sac(record, r)
                 and r.get("id") not in by_sac,
                 # discussions must stay within the reviewing committee
-                "to_authors": _role(record, r["signatures"][0]) in ("reviewer", "spc", "sac")
+                "to_authors": role(record, r["signatures"][0]) in ("reviewer", "spc", "sac")
                 and _to_authors(record, r),
             }
             for r in comments

@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, NamedTuple
 
 from aamas_review_monitor import logger
-from aamas_review_monitor.collector import assigned, person, replies
+from aamas_review_monitor.collector import assigned, person, replies, role
 
 # reviewers still owing a review: assigned before the review deadline, or from it on (emergency)
 LATE = ("late-reviewers", "emergency-reviewers")
@@ -101,6 +101,41 @@ def reviews(record: dict, reveal: bool = False) -> str:
     blocks = review_blocks(record, reveal)
     text = ["\n".join([f"== {title}", *_lines(pairs)]) for title, pairs in blocks]
     return "\n\n".join(text) or f"#{record['number']}: no reviews yet"
+
+
+def review_history(record: dict) -> str:
+    """Reviews, meta-reviews and official comments, oldest first, each with its date and
+    invitation; signed by anonymous ids (Reviewer_aB3x), anyone signing as a profile by role."""
+    kinds = ("review", "meta_review", "Official_Comment")
+    found = sorted((r for k in kinds for r in replies(record, k)), key=lambda r: r.get("cdate", 0))
+    blocks = []
+    for reply in found:
+        signature = reply["signatures"][0]
+        who = signature.rsplit("/", 1)[-1]
+        if who.startswith("~"):  # a profile: never named
+            who = {"sac": "SAC", "spc": "SPC", "reviewer": "Reviewer"}.get(
+                role(record, signature), "Chair"
+            )
+        day = datetime.fromtimestamp(reply.get("cdate", 0) / 1000, timezone.utc).date()
+        kind = reply["invitations"][0].rsplit("/-/", 1)[-1].replace("_", " ")
+        blocks.append("\n".join([f"== {kind} by {who}, {day}", *_lines(fields(reply["content"]))]))
+    return "\n\n".join(blocks)
+
+
+# what a custom export of the Acceptance tab may add to its columns, from the cached records
+EXTRAS = ("Title", "Abstract", "Authors", "Review history", "Paper text")
+
+
+def extra(record: dict, column: str, config: dict, directory: Path) -> str:
+    """One of EXTRAS for a cached record; "" for the paper text while its PDF is not
+    downloaded."""
+    if column == "Review history":
+        return review_history(record)
+    if column == "Paper text":
+        pdf = attachment(record, config["field_pdf"], directory)
+        return pdf_text(pdf) if pdf and pdf.is_file() else ""
+    value = record["content"].get(column.lower(), {}).get("value")
+    return ", ".join(map(str, value)) if isinstance(value, list) else str(value or "")
 
 
 def attachment(record: dict, field: str, directory: Path) -> Path | None:

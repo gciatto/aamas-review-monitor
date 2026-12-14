@@ -1104,7 +1104,9 @@ def test_review_rubric_is_edited_in_the_rubrics_tab_and_saving_rescores(tmp_path
 
 
 def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path, monkeypatch):
-    from textual.widgets import TabbedContent
+    from textual.widgets import SelectionList, TabbedContent
+
+    from aamas_review_monitor import papers as papers_module
 
     opened: list[str] = []
     monkeypatch.setattr("webbrowser.open", opened.append)
@@ -1142,6 +1144,8 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             assert "Main track        2   66.7%" in panel().split("Meta-reviews")[0]
             assert "#3 (reject / findings)" in panel() and "#2 (" not in panel()
             await pilot.press("z")
+            assert isinstance(app.screen, tui.Actions)  # first: the PCs' format
+            await pilot.press("enter")
             sheet = (core.DIR_DATA / "sheet-5-5.csv").read_text().splitlines()
             assert sheet[0].startswith("Paper ID,Issue,SPC recommendation")
             assert [line.split(",")[0] for line in sheet[1:]] == ["1", "2", "3", "4"]
@@ -1149,7 +1153,7 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             # with an area: #1 belongs to LEARN, by the AC's label
             app.labels = {1: "LEARN"}
             app.query_one("#accept-area").value = "GAAI"
-            await pilot.press("z")
+            await pilot.press("z", "enter")
             with (core.DIR_DATA / "sheet-5-5-GAAI.csv").open(newline="") as file:
                 first = list(csv.reader(file))[1]
             assert first[:4] == ["1", "Other", "Proceedings", "Reject"]
@@ -1162,6 +1166,25 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             assert [str(c) for c in table.get_row_at(0)[7:]] == ["AI (High)", "Mixed (Low)"]
             assert str(table.get_row_at(1)[7]) == "—"  # #2: not in the CSV
             assert "Pangram: 1 of them" in panel()
+            # custom columns: some of the table's, and the review history of #1 (cached)
+            from tests.test_papers import record
+
+            cached = record() | {"number": 1}
+            papers_module.save([cached], core.DIR_PAPERS, [])
+            await pilot.press("z")
+            app.screen.query_one("#actions").highlighted = 1
+            await pilot.press("enter")
+            await until(pilot, lambda: isinstance(app.screen, tui.Marks))
+            columns = app.screen.query_one(SelectionList)
+            columns.deselect_all()
+            for c in ("#", "Meta-review", "Review history"):
+                columns.select(c)
+            await pilot.click("#marks-apply")
+            with (core.DIR_DATA / "table-5-5-GAAI.csv").open(newline="") as file:
+                rows = list(csv.reader(file))
+            assert rows[0] == ["#", "Meta-review", "Review history"]
+            assert rows[1][:2] == ["1", "main"] and "by Reviewer_aB3x" in rows[1][2]
+            assert rows[2][2] == ""  # #2: not cached
             assert "Meta-reviews' recommendations, outside GAAI rejected" in panel()
             app.query_one("#acceptance").focus()
             await pilot.press("o")  # best scored first: #1

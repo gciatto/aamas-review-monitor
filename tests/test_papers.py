@@ -43,6 +43,22 @@ def test_metadata_and_reviews_keep_reviewers_anonymous():
     assert "== Official_Review by ~Rev_A1" in papers.reviews(rec, reveal=True)
 
 
+def test_review_history_is_chronological_and_never_names_people(tmp_path):
+    from tests.test_collector import reply
+
+    rec = record()
+    by_sac = reply("Official_Comment", "x", comment="from the SAC")
+    by_sac["signatures"], by_sac["cdate"] = ["~Sac_Chair1"], 0  # a profile, before the rest
+    rec["replies"].append(by_sac)
+    history = papers.review_history(rec)
+    assert history.startswith("== Official Comment by Chair, 1970-01-01\ncomment: from the SAC")
+    assert "== Official Review by Reviewer_aB3x, 2026-11-01" in history
+    assert "== Meta Review by Area_Chair_9jqi" in history and "~" not in history
+    assert papers.extra(rec, "Title", CONFIG, tmp_path) == "A Paper"
+    assert papers.extra(rec, "Authors", CONFIG, tmp_path) == ""  # hidden from SACs
+    assert papers.extra(rec, "Paper text", CONFIG, tmp_path) == ""  # PDF not downloaded
+
+
 def test_email_late_reviewers_through_paper_invitation():
     from aamas_review_monitor.outreach import direct
 

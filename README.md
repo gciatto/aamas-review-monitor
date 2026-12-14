@@ -345,8 +345,8 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   desk-rejected ones left out), the papers where the two ways differ, and how many papers score
   at least each cut-off, by half points. Arithmetic on your snapshot only: no decisions suggested.
   Cut-offs take decimals (scores compare as shown, to two decimals: the default 5.67 takes
-  ratings 5, 6, 6). `z` writes `sheet-MAIN-FINDINGS.csv` in the data folder, one per pair of
-  cut-offs: columns E-K of the PCs' AC spreadsheet, every paper by number, by fixed rules.
+  ratings 5, 6, 6). `z` asks for a format. *The PCs' AC spreadsheet* writes
+  `sheet-MAIN-FINDINGS.csv` in the data folder, one per pair of cut-offs: columns E-K of the PCs' AC spreadsheet, every paper by number, by fixed rules.
   Recommendations (SPC, AC): the meta-review's, else the reviewers' at the cut-offs (AC
   "Undecided" without ratings, never Findings when the authors opted out). Issue, first that
   holds: *Procedural issue* (missing meta-review or recommendation, Findings against the
@@ -373,6 +373,15 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   `base_paper_id`, `document_type`, `prediction`, `confidence`) in the data folder's `pangram/`
   (every CSV there loads at start and on `r`, later names win). Shown only, never in the
   spreadsheet nor the checks.
+  The other format, *columns you pick*, writes `table-MAIN-FINDINGS[-AREA].csv`: the table's
+  rows in its current order (sort by a header first), with the table's columns you keep, as
+  shown, and any of *Title*, *Abstract*, *Authors* (empty while hidden from you), *Review
+  history* (reviews, meta-reviews and official comments, oldest first, each with its date;
+  signed by anonymous ids such as `Reviewer_aB3x`, anyone signing with a profile by role, never
+  by name) and *Paper text* (as extracted from the PDF, page by page). These come from the
+  cached records: empty for papers not synced yet, and the text for PDFs not downloaded
+  (Papers tab: `p`); the notice counts both. Cells can be long: spreadsheet apps may cut a
+  paper's text past 32,767 characters.
 
 **Labels are how the scores get better.** A labelled paper joins its area's vectors (never
 when it is itself scored), and every rubric edit is measured against the labels, so you can
@@ -418,7 +427,7 @@ which likewise offers the current tab's actions:
 | `h` | Choose the areas the Areas tab shows (kept with the sort order in `areas-view.json`) |
 | `b` / `y` | Label the selected paper's area: pick it (best first, with shares) / confirm its best area (Areas tab) |
 | `ctrl+s` / `ctrl+r` | Save the edited rubric and show what it changed / drop the unsaved edits (Rubrics tab) |
-| `z` | Write the PCs' AC spreadsheet columns as CSV at the typed cut-offs (Acceptance tab) |
+| `z` | Export the Acceptance tab as CSV: the PCs' AC spreadsheet columns at the typed cut-offs, or the columns you pick, with title, abstract, authors, review history and paper text on offer |
 | `t` | Switch between the Papers, SPCs, History, Areas, Reviews, Rubrics and Acceptance tabs |
 | `s` | Sync with OpenReview |
 | `l` | Legend of all checks; type to filter them, Esc closes |
