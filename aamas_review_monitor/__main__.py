@@ -14,7 +14,16 @@ import webbrowser
 from datetime import date
 from pathlib import Path
 
-from aamas_review_monitor import areas, core, documents, models, outreach, papers, reviewing
+from aamas_review_monitor import (
+    acceptance,
+    areas,
+    core,
+    documents,
+    models,
+    outreach,
+    papers,
+    reviewing,
+)
 from aamas_review_monitor.checks import (
     Issue,
     check,
@@ -176,6 +185,20 @@ def main(argv: list[str] | None = None) -> None:
     label_cmd.add_argument("number", type=int, nargs="?")
     label_cmd.add_argument("code", nargs="?", help="area code, e.g. LEARN")
     label_cmd.add_argument("--undo", action="store_true", help="remove the paper's label")
+    prefer_cmd = commands.add_parser(
+        "prefer",
+        help="set the outcome you prefer for papers (no arguments: list your preferences)",
+    )
+    prefer_cmd.add_argument(
+        "choice", nargs="?", choices=[*acceptance.PREFERENCES, "none"], help="none: remove it"
+    )
+    prefer_cmd.add_argument("numbers", type=int, nargs="*", metavar="N")
+    prefer_cmd.add_argument(
+        "--csv",
+        type=Path,
+        help="import from a CSV: paper number, main vote, findings vote (accept, weak_accept,"
+        " borderline, weak_reject, opted_out, reject); other columns ignored",
+    )
     for cmd in (email_cmd, outreach_cmd, comment_cmd):
         cmd.add_argument(
             "--edit", action="store_true", help="edit each message in $EDITOR before the preview"
@@ -390,6 +413,22 @@ def main(argv: list[str] | None = None) -> None:
                 sys.exit(f"Which area? One of {', '.join(codes)}")
             core.label(args.number, None if args.undo else args.code)
         print("\n".join(f"#{n}  {c}" for n, c in core.labels().items()) or "No paper is labelled")
+    elif args.command == "prefer":
+        if args.choice and not args.numbers:
+            sys.exit("Which papers? prefer CHOICE N [N ...]")
+        if args.choice:
+            core.prefer(args.numbers, None if args.choice == "none" else args.choice)
+        if args.csv:
+            with args.csv.open(newline="", encoding="utf-8-sig") as file:
+                try:
+                    imported = acceptance.from_votes(list(csv.reader(file)))
+                except ValueError as error:
+                    sys.exit(f"Nothing imported: {error}")
+            for choice in acceptance.PREFERENCES:
+                core.prefer([n for n, c in imported.items() if c == choice], choice)
+            print(f"Imported {len(imported)} preferences from {args.csv}")
+        preferred = core.preferences().items()
+        print("\n".join(f"#{n}  {c}" for n, c in preferred) or "No preference set")
     elif args.command == "email":
         body = args.body.read_text(encoding="utf-8")
         drafts, unreachable = outreach.direct(

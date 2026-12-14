@@ -21,6 +21,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.query import NoMatches
 from textual.screen import Screen
 from textual.widgets import (
+    Button,
     DataTable,
     Footer,
     Header,
@@ -91,7 +92,7 @@ COMMANDS = [
     ("Show or hide green papers", "Papers without issues  [g]", "toggle_green"),
     ("Only issues never sent, or all", "Issues no comment or email listed yet  [n]", "toggle_unsent"),
     ("Ignore or count again", "The marked issues, else the selected one: gray, uncounted, left out of emails and comments  [x]", "ignore"),
-    ("Mark or unmark", "The selected issue (or SPC's, or paper's issues), to act on several at once  [space]", "mark"),
+    ("Mark or unmark", "The selected issue (or SPC's, or paper's issues; Reviews: review; Acceptance: paper), to act on several at once  [space]", "mark"),
     ("Mark all shown", "Every issue shown; if all are marked, clears the marks  [*]", "mark_all"),
     ("Mark by color, check or sent status", "The shown issues matching the chosen options, or none  [+]", "mark_some"),
     ("Actions", "What can be done on the marked papers or SPCs, else on the selected one  [a]", "actions"),
@@ -131,7 +132,7 @@ TAB_ACTIONS = {
     "areas-tab": {"score_areas", "hide_areas", "label_area", "confirm_area", "open"},
     "scores-tab": {"score_areas", "mark", "comment", "open"},
     "rubrics-tab": {"save_rubric", "revert_rubric"},
-    "acceptance-tab": {"export_sheet", "open"},
+    "acceptance-tab": {"export_sheet", "open", "mark", "mark_all"},
 }  # fmt: skip
 EVERYWHERE = TABLE_ACTIONS - set().union(*TAB_ACTIONS.values())  # sync, legend, tab, reload
 # What the action menu offers, per tab
@@ -218,6 +219,8 @@ class Monitor(App):
         self.area_about = ""  # model, included data, rubrics' version
         self.area_view = core.areas_view()
         self.labels = core.labels()  # the area the AC gave each paper
+        self.preferences = core.preferences()  # the outcome the AC prefers for each paper
+        self.accept_marked: set[int] = set()  # Acceptance tab: papers to set a preference for
         self.pangram: dict[
             int, dict[str, tuple[str, str, float | None]]
         ] = {}  # the PCs' Pangram verdicts
@@ -299,6 +302,11 @@ class Monitor(App):
                                 )
                             yield Static("Your area", classes="accept-label")
                             yield Select([], prompt="none", id="accept-area")
+                        with Horizontal(id="accept-prefs"):
+                            yield Static("Yours (marked, else selected)", classes="accept-label")
+                            for choice in (*acceptance.PREFERENCES, "none"):
+                                name = choice.replace("_", " ")
+                                yield Button(name, id=f"prefer-{choice}", compact=True)
                         yield DataTable(id="acceptance", cursor_type="row", zebra_stripes=True)
                     yield VerticalScroll(Static(id="accept-summary"), id="accept-panel")
         yield Footer(compact=True)
@@ -316,6 +324,8 @@ class Monitor(App):
         " #accept-left { width: 3fr; } #accept-panel { width: 2fr; padding: 0 1; }"
         " #accept-cuts { height: auto; } #accept-cuts Input { width: 12; }"
         " #accept-cuts Select { width: 18; }"
+        " #accept-prefs { height: auto; }"
+        " #accept-prefs Button { width: auto; min-width: 0; margin: 1 0 0 1; }"
         " .accept-label { width: auto; padding: 1 1 0 2; }"
         " #rubric-editor { height: 1fr; } #rubric-note { height: auto; max-height: 10; padding: 0 1; }"
     )
@@ -343,9 +353,11 @@ class Monitor(App):
         scores.add_columns(
             "#", "Commented", "Review", "Score", "Alerts", "Words", "Rating", "Missing"
         )
-        self.query_one("#acceptance", DataTable).add_columns(
+        accepting = self.query_one("#acceptance", DataTable)
+        self.accept_mark_column = accepting.add_column("", width=1)
+        accepting.add_columns(
             "#", "Score", "Ratings (confidence)", "Findings", "Reviewers", "Meta-review",
-            "Best area", "Pangram paper", "Pangram abstract",
+            "Yours", "Best area", "Pangram paper", "Pangram abstract",
         )  # fmt: skip
         self.query_one("#rubrics", DataTable).add_columns(
             "Code", "Copy", "Topics", "Exemplars", "Rules", "Area"
@@ -825,6 +837,12 @@ class Monitor(App):
             acceptance.NONE: Text("—", GRAY),
         }
         mine, off_area, _ = self.off_area()
+
+        def yours(number: int) -> Text:
+            choice = self.preferences.get(number)
+            name = names[acceptance.preferred(choice)]
+            return Text(choice.replace("_", " "), name.style) if choice else name
+
         colors = {"AI": "bold red", "Mixed": "yellow"}
 
         def detected(number: int, kind: str) -> Text:
@@ -841,7 +859,9 @@ class Monitor(App):
             label, result = self.labels.get(p["number"]), (self.area_results or {}).get(p["number"])
             best = label or (areas.ranking(result)[0] if result else "—")
             ours, meta = acceptance.by_reviewers(p, *cuts), acceptance.by_meta(p)
-            outcomes.append((p["number"], ours, meta))
+            outcomes.append(
+                (p["number"], ours, meta, acceptance.preferred(self.preferences.get(p["number"])))
+            )
             value = acceptance.score(p)
             ratings = ", ".join(
                 f"{r['rating']} ({r.get('confidence') or '?'})"
@@ -849,12 +869,14 @@ class Monitor(App):
                 if r["rating"] is not None
             )
             table.add_row(
+                MARK if p["number"] in self.accept_marked else "",
                 p["number"],
                 "—" if value is None else f"{value:.2f}",
                 ratings,
                 "no" if p.get("findings_opt_in") == "No" else "yes",
                 names[ours],
                 names[meta],
+                yours(p["number"]),
                 Text(best, "bold red") if p["number"] in off_area else best,
                 detected(p["number"], "full_paper"),
                 detected(p["number"], "abstract"),
@@ -876,6 +898,7 @@ class Monitor(App):
         ]
         if mine:
             scenarios += [(f"{t}, outside {mine} rejected", c, m) for t, c, m in scenarios]
+        scenarios.append(("Your preferences", 3, "no preference"))
         for title, column, missing in scenarios:
             outside = title.endswith(" rejected")
             counted = acceptance.counts(
@@ -890,10 +913,13 @@ class Monitor(App):
             ):
                 share = f"{100 * counted[outcome] / total:5.1f}%" if total else "  —"
                 panel.append(f"  {label:<15}{counted[outcome]:>4}  {share}\n")
+            if column == 3:
+                weak = [n for n in self.preferences.values() if n.startswith("weak_")]
+                panel.append(f"  of which weak  {len(weak):>4}\n")
             panel.append("\n")
         differ = [
             f"#{n} ({ours} / {meta})"
-            for n, ours, meta in outcomes
+            for n, ours, meta, _ in outcomes
             if acceptance.NONE not in (ours, meta) and ours != meta
         ]
         panel.append(f"Where they differ (reviewers / meta-review): {len(differ)}\n", "bold")
@@ -917,7 +943,7 @@ class Monitor(App):
                 self.export_sheet()
             elif choice == "custom":
                 table = self.query_one("#acceptance", DataTable)
-                labels = [str(c.label) for c in table.columns.values()]
+                labels = [str(c.label) for c in table.columns.values() if str(c.label)]
                 options = [(c, c, True) for c in labels] + [(c, c, False) for c in papers.EXTRAS]
 
                 def chosen(columns: set[str] | None) -> None:
@@ -937,6 +963,7 @@ class Monitor(App):
         papers.EXTRAS from the cached records (empty for papers not cached)."""
         columns = [c for c in (*labels, *papers.EXTRAS) if c in chosen]
         table = self.query_one("#acceptance", DataTable)
+        labels = [str(c.label) for c in table.columns.values()]  # with the mark column
         file = core.DIR_DATA / f"table-{self.export_name()}.csv"
         core.DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
         uncached = no_pdf = 0
@@ -977,7 +1004,7 @@ class Monitor(App):
         file = core.DIR_DATA / f"sheet-{self.export_name()}.csv"
         core.DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
         with file.open("w", newline="", encoding="utf-8") as out:
-            acceptance.write_sheet(self.latest, issues, cuts, out, off_area)
+            acceptance.write_sheet(self.latest, issues, cuts, out, off_area, self.preferences)
         more = f"; {unscored} papers without area scores (Areas tab: k)" if unscored else ""
         self.notify(
             f"Saved {file}: {len(off_area)} papers outside {mine}{more}"
@@ -1030,11 +1057,8 @@ class Monitor(App):
             number = spc[1]  # None on an SPC's own row
         elif tab == "areas-tab" and (row := self.area_row()):
             number = row["number"]
-        elif (
-            tab == "acceptance-tab"
-            and (table := self.query_one("#acceptance", DataTable)).row_count
-        ):
-            number = int(table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value or 0)
+        elif tab == "acceptance-tab":
+            number = self.accept_row()
         url = next((p["url"] for p in self.papers if p["number"] == number), None)
         if url:
             webbrowser.open(url)
@@ -1097,7 +1121,41 @@ class Monitor(App):
             mark = self.spc_mark(self.spc_rows[int(key.value or 0)][3])
             spcs.update_cell(key, self.spc_mark_column, mark)
 
+    def accept_row(self) -> int | None:
+        """The paper on the Acceptance tab's selected row."""
+        table = self.query_one("#acceptance", DataTable)
+        if not table.row_count:
+            return None
+        return int(table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value or 0)
+
+    def accept_numbers(self) -> list[int]:
+        """The marked papers of the Acceptance tab, else the selected one."""
+        number = self.accept_row()
+        return sorted(self.accept_marked) or ([] if number is None else [number])
+
+    def show_accept_marks(self) -> None:
+        table = self.query_one("#acceptance", DataTable)
+        for key in table.rows:
+            mark = MARK if int(key.value or 0) in self.accept_marked else ""
+            table.update_cell(key, self.accept_mark_column, mark)
+
+    @on(Button.Pressed, "#accept-prefs Button")
+    def prefer(self, event: Button.Pressed) -> None:
+        numbers = self.accept_numbers()
+        if not numbers:
+            return
+        choice = (event.button.id or "").removeprefix("prefer-")
+        self.preferences = core.prefer(numbers, None if choice == "none" else choice)
+        self.fill_acceptance()
+        what = "no preference" if choice == "none" else choice.replace("_", " ")
+        self.notify(f"{numbered(numbers).capitalize()}: {what}")
+
     def action_mark(self) -> None:
+        if self.query_one(TabbedContent).active == "acceptance-tab":
+            if (number := self.accept_row()) is not None:
+                self.accept_marked ^= {number}
+                self.show_accept_marks()
+            return
         if self.query_one(TabbedContent).active == "scores-tab":
             if review := self.review_row():
                 key = (review["number"], review["name"])
@@ -1117,6 +1175,14 @@ class Monitor(App):
         self.show_marks()
 
     def action_mark_all(self) -> None:
+        if self.query_one(TabbedContent).active == "acceptance-tab":
+            table = self.query_one("#acceptance", DataTable)
+            shown = {int(key.value or 0) for key in table.rows}
+            self.accept_marked = set() if shown <= self.accept_marked else shown
+            self.show_accept_marks()
+            count = len(self.accept_marked)
+            self.notify(f"{count} paper{'s' * (count != 1)} marked" if count else "Marks cleared")
+            return
         if self.on_spcs():
             every = {(s, i.number, i.code) for s, mine in self.by_spc().items() for i in mine}
             self.spc_marked = set() if every <= self.spc_marked else every

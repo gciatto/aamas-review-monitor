@@ -1,4 +1,6 @@
-from aamas_review_monitor import acceptance
+import pytest
+
+from aamas_review_monitor import acceptance, core
 from tests.test_checks import paper
 
 
@@ -120,3 +122,41 @@ def test_pangram_verdicts_by_paper_and_document_later_files_win(tmp_path):
         1: {"full_paper": ("AI", "High", 99.4), "abstract": ("Mixed", "Low", None)}
     }
     assert acceptance.pangram([old, new])[1]["abstract"] == ("Human", "High", None)
+
+
+def test_the_acs_preference_decides_and_weak_or_disputed_ones_are_borderline(capsys):
+    from aamas_review_monitor import __main__ as cli
+
+    p = paper(1, ratings=(7, 7, 7), meta=meta("Accept"))
+    row = lambda pref, why=None: acceptance.sheet_row(p, [], 17 / 3, 5, why, pref)  # noqa: E731
+    assert row("main")[1:4] == ["None", "Proceedings", "Proceedings"]
+    assert row("weak_findings")[3:5] == [
+        "Findings", "AC prefers Findings, SPC Proceedings; AC's preference for Findings is weak",
+    ]  # fmt: skip
+    assert row("main", "labelled LEARN by the AC, not GAAI")[3] == "Proceedings"  # not the area
+    cli.main(["prefer", "weak_main", "1", "2"])
+    cli.main(["prefer", "none", "2"])
+    assert core.preferences() == {1: "weak_main"}
+    assert capsys.readouterr().out.splitlines()[-1] == "#1  weak_main"
+
+
+def test_preferences_import_from_main_and_findings_votes(tmp_path, capsys):
+    from aamas_review_monitor import __main__ as cli
+
+    rows = [["paper_id", "main", "findings", "notes"], ["1", "accept", "reject", "x"]]
+    rows += [
+        ["2", "weak_accept", "accept"],
+        ["3", "borderline", "weak_accept"],
+        ["4", "weak_reject", "opted_out"],
+    ]
+    assert acceptance.from_votes(rows) == {
+        1: "main", 2: "weak_main", 3: "weak_findings", 4: "reject",
+    }  # fmt: skip
+    file = tmp_path / "votes.csv"
+    file.write_text("paper_id,main,findings\n5,Reject,Accept\n")
+    cli.main(["prefer", "--csv", str(file)])
+    assert core.preferences() == {5: "findings"}
+    file.write_text("paper_id,main,findings\n6,maybe,accept\n")
+    with pytest.raises(SystemExit, match="'maybe' is none of"):
+        cli.main(["prefer", "--csv", str(file)])
+    assert core.preferences() == {5: "findings"}  # nothing imported

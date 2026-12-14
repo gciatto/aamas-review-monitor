@@ -37,6 +37,7 @@ FILE_REVIEW_RUBRIC = DIR_DATA / "review-rubric.yaml"  # the AC's copy of the rev
 DIR_EMBEDDINGS = DIR_DATA / "cache" / "embeddings"  # one YAML per model and text
 FILE_AREAS_VIEW = DIR_DATA / "areas-view.json"  # areas hidden from the view, its sort order
 FILE_LABELS = DIR_DATA / "labels.json"  # the area the AC gives each paper: {number: code}
+FILE_PREFERENCES = DIR_DATA / "preferences.json"  # the AC's own outcome: {number: choice}
 DIR_PANGRAM = DIR_DATA / "pangram"  # the PCs' CSV exports of Pangram's results
 
 
@@ -264,19 +265,39 @@ def save_areas_view(view: dict) -> None:
     FILE_AREAS_VIEW.write_text(json.dumps(view), encoding="utf-8")
 
 
+def _per_paper(file: Path) -> dict[int, str]:
+    if not file.is_file():
+        return {}
+    return {int(n): v for n, v in json.loads(file.read_text(encoding="utf-8")).items()}
+
+
+def _set_per_paper(file: Path, numbers: list[int], value: str | None) -> dict[int, str]:
+    """Sets the papers' value (None: removes it); returns all values."""
+    found = _per_paper(file) | dict.fromkeys(numbers, value)
+    found = {n: v for n, v in sorted(found.items()) if v}
+    DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+    file.write_text(json.dumps(found, indent=1), encoding="utf-8")
+    return found
+
+
 def labels() -> dict[int, str]:
     """The area the AC gave each paper they labelled."""
-    if not FILE_LABELS.is_file():
-        return {}
-    return {int(n): c for n, c in json.loads(FILE_LABELS.read_text(encoding="utf-8")).items()}
+    return _per_paper(FILE_LABELS)
 
 
 def label(number: int, code: str | None) -> dict[int, str]:
     """Labels a paper with an area (None: removes its label); returns all labels."""
-    found = {n: c for n, c in sorted((labels() | {number: code}).items()) if c}
-    DIR_DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
-    FILE_LABELS.write_text(json.dumps(found, indent=1), encoding="utf-8")
-    return found
+    return _set_per_paper(FILE_LABELS, [number], code)
+
+
+def preferences() -> dict[int, str]:
+    """The outcome the AC prefers for each paper they picked one for (acceptance.PREFERENCES)."""
+    return _per_paper(FILE_PREFERENCES)
+
+
+def prefer(numbers: list[int], choice: str | None) -> dict[int, str]:
+    """Sets the AC's preference for the papers (None: removes it); returns all preferences."""
+    return _set_per_paper(FILE_PREFERENCES, numbers, choice)
 
 
 def pangram() -> dict[int, dict[str, tuple[str, str, float | None]]]:

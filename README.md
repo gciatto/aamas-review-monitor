@@ -201,6 +201,7 @@ Paper lists (`N ...`) default to all your papers.
 | `rubrics check` | Validate the rubrics and embed their topics: where each area's topics land when left out of it, i.e. which areas the rubrics fail to separate |
 | `areas [N ...] [--include DATA] [--show CODES] [--sort=COLUMNS] [--csv FILE]` | Each paper's share of each area (%, summing to 100), its best area and margin over the second, reviews done/assigned, mean rating ± spread, mean confidence, meta-review recommendation. Embeds what is missing (paper data only to local endpoints). `--include` picks among `title,keywords,abstract,text,reviews,meta-reviews` (`text`: downloaded PDFs); `--sort=LEARN,-rating` sorts on several columns, a minus for descending; `--show` overrides the areas hidden in the TUI |
 | `label [N CODE] [--undo]` | Label a paper with the area you judge right, or remove its label; without arguments, list the labels |
+| `prefer [CHOICE N ...] [--csv FILE]` | Set the outcome you prefer for papers (`main`, `weak_main`, `findings`, `weak_findings`, `reject`; `none` removes it); without arguments, list your preferences. `--csv` imports them from a CSV whose first three columns are paper number, main vote and Findings vote (`accept`, `weak_accept`, `borderline`, `weak_reject`, `opted_out`, `reject`; borderline, weak reject and opted out count as reject): main if accepted there, else Findings if accepted there, else reject |
 | `review-scores [N ...] [--poor] [--csv FILE]` | Each review against the review rubric, lowest first: its share of the criteria met, its alerts (`!`) and the criteria it misses; `--poor` only the poor ones. Embeds what is missing (reviews only to local endpoints) |
 | `rubrics show reviews` / `edit reviews` / `check reviews` | The review rubric: print it, edit your copy in `$EDITOR` (checked on save), or check how well each criterion's examples separate (each left out, judged by the others) |
 | `rubrics extract [--url URL] [--force]` | Extract the rubrics from the call's public page (`url_areas`) into your copies, keeping those you have (`--force` replaces them) |
@@ -344,6 +345,12 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   ways, best scored first; beside it, counts and rates out of the active papers (withdrawn and
   desk-rejected ones left out), the papers where the two ways differ, and how many papers score
   at least each cut-off, by half points. Arithmetic on your snapshot only: no decisions suggested.
+  **Your preferences** (`main`, `weak main`, `findings`, `weak findings`, `reject`): the buttons
+  above the table set one for the marked papers (`space`, `*`), else the selected one (`none`
+  removes it), as does the `prefer` command; kept in `preferences.json`. The *Yours* column
+  shows them and the summary counts them (weak ones as their outcome). In the spreadsheet your
+  preference sets the AC recommendation, over the area and the rules below; a weak one, or one
+  other than the SPC's, goes to *Borderline*.
   Cut-offs take decimals (scores compare as shown, to two decimals: the default 5.67 takes
   ratings 5, 6, 6). `z` asks for a format. *The PCs' AC spreadsheet* writes
   `sheet-MAIN-FINDINGS.csv` in the data folder, one per pair of cut-offs: columns E-K of the PCs' AC spreadsheet, every paper by number, by fixed rules.
@@ -410,7 +417,7 @@ which likewise offers the current tab's actions:
 | `g` | Show or hide 🟢 papers |
 | `n` | Show only the issues no comment or email listed yet (then `*` marks them), or all |
 | `x` | Ignore the marked issues (else the selected one), or count them again if all are ignored |
-| `space` / `*` | Mark or unmark the selected issue (or an SPC's or paper's issues) / everything shown |
+| `space` / `*` | Mark or unmark the selected issue (or an SPC's or paper's issues; Reviews tab: review; Acceptance tab: paper) / everything shown |
 | `+` | Mark the shown issues (Papers or SPCs tab) by color, sent status (never commented on, emailed, or either) and check, picking several options: any option within a group, every group chosen; `None` clears the marks |
 | `a` | Action menu for the marked papers or SPCs, else the selected one |
 | Enter, `d` | Paper details: metadata, every check with its outcome, each reviewer and what reached them, anonymous reviews |
@@ -571,7 +578,7 @@ elsewhere.
   which entries of the marker lists a review matches.
 - Paper content, reviews, PDFs, extracted text and document check results are cached in
   `~/.aamas-review-monitor/papers/`, what the app sent in `history.jsonl` next to it, the issues you ignore in `ignored.json`, your copies of the area rubrics in `rubrics/` and of the review rubric in `review-rubric.yaml`, your
-  area labels in `labels.json`, the PCs' Pangram results in `pangram/`, and the embeddings (with the text embedded) in `cache/embeddings/`.
+  area labels in `labels.json`, your acceptance preferences in `preferences.json`, the PCs' Pangram results in `pangram/`, and the embeddings (with the text embedded) in `cache/embeddings/`.
 - **Run it in your own terminal, not through an AI coding assistant.** Its output and its cache
   hold submissions, reviews and the identities of reviewers and SPCs.
 - The project is developed and tested only on synthetic data. The screenshots above are

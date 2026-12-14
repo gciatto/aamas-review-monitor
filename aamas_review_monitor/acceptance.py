@@ -11,6 +11,40 @@ from typing import IO
 from aamas_review_monitor import areas
 
 MAIN, FINDINGS, REJECT, NONE = "main", "findings", "reject", "none"  # NONE: nothing to go by
+# The AC's own preference per paper: a weak one counts as its outcome, flagged as borderline
+PREFERENCES = (MAIN, "weak_main", FINDINGS, "weak_findings", REJECT)
+
+
+VOTES = ("accept", "weak_accept", "borderline", "weak_reject", "opted_out", "reject", "")
+
+
+def from_votes(rows: list[list[str]]) -> dict[int, str]:
+    """Preferences from rows of (paper number, main vote, findings vote), each vote accept,
+    weak_accept, borderline, weak_reject, opted_out (the last three as reject) or reject: main if accepted there, else Findings, else reject; a header row
+    (no number in the first cell) is skipped. Raises ValueError on any other vote."""
+    found = {}
+    for row in rows:
+        if not row or not row[0].strip().isdigit():
+            continue
+        number, *votes = (cell.strip().lower() for cell in row[:3])
+        votes += [""] * (2 - len(votes))
+        if bad := [v for v in votes if v not in VOTES]:
+            raise ValueError(f"#{number}: {bad[0]!r} is none of {', '.join(VOTES[:-1])}")
+        main, findings = votes
+        weak = lambda v: "weak_" if v == "weak_accept" else ""  # noqa: E731
+        found[int(number)] = (
+            weak(main) + MAIN
+            if main.endswith("accept")
+            else weak(findings) + FINDINGS
+            if findings.endswith("accept")
+            else REJECT
+        )
+    return found
+
+
+def preferred(choice: str | None) -> str:
+    """The outcome of the AC's preference (NONE without one)."""
+    return choice.removeprefix("weak_") if choice else NONE
 
 
 def score(paper: dict) -> float | None:
@@ -127,12 +161,17 @@ def misfit(mine: str, result: dict | None, label: str | None) -> str | None:
 
 
 def sheet_row(
-    paper: dict, issues: list, main_min: float, findings_min: float, off_area: str | None = None
+    paper: dict,
+    issues: list,
+    main_min: float,
+    findings_min: float,
+    off_area: str | None = None,
+    preference: str | None = None,
 ) -> list:
-    """One row of the PCs' spreadsheet, by fixed rules: Reject when `off_area` (why the paper
-    belongs to another area), else the SPC's recommendation when there is a meta-review, else
-    the reviewers' at the cut-offs; `issues` are the paper's (code, message) pairs from the
-    checks."""
+    """One row of the PCs' spreadsheet, by fixed rules: the AC's `preference` when given, else
+    Reject when `off_area` (why the paper belongs to another area), else the SPC's
+    recommendation when there is a meta-review, else the reviewers' at the cut-offs; `issues`
+    are the paper's (code, message) pairs from the checks."""
     status = paper.get("status", "active")
     if status != "active":
         done = "Desk rejected" if status == "Desk_Rejected" else "Withdrawn"
@@ -151,7 +190,9 @@ def sheet_row(
     if relaxed(paper):
         elsewhere.append("the PCs' relaxed rule accepts it")
     concerns = {"Other": [off_area] if off_area else []}
-    if off_area:
+    if preference:
+        ac = SHEET_LABELS[preferred(preference)]
+    elif off_area:
         ac = "Reject"
         if elsewhere:
             concerns["Other"].append(f"rejected for the area although {', '.join(elsewhere)}")
@@ -159,6 +200,10 @@ def sheet_row(
     borderline = []
     if NONE not in (meta, ours) and meta != ours:
         borderline.append(f"SPC {spc}, reviewers {SHEET_LABELS[ours]} (score {score(paper):.2f})")
+    if preference and meta != NONE and preferred(preference) != meta:
+        borderline.append(f"AC prefers {ac}, SPC {spc}")
+    if preference and preference.startswith("weak_"):
+        borderline.append(f"AC's preference for {ac} is weak")
     if ac in ("Proceedings", "Findings") and not relaxed(paper):
         ratings = sorted(r["rating"] for r in paper["reviews"] if r["rating"] is not None)
         borderline.append(f"{ac} although the PCs' relaxed rule rejects it (ratings {ratings})")
@@ -187,9 +232,11 @@ def write_sheet(
     cuts: tuple[float, float],
     file: IO[str],
     off_area: dict[int, str] | None = None,
+    preferences: dict[int, str] | None = None,
 ) -> None:
     """All the snapshot's papers by number, as rows of the PCs' spreadsheet; `issues` are the
-    checks' Issue tuples, ignored ones left out; `off_area`: why papers belong elsewhere."""
+    checks' Issue tuples, ignored ones left out; `off_area`: why papers belong elsewhere;
+    `preferences`: the AC's own, by paper."""
     found: dict[int, list] = {}
     for i in issues:
         found.setdefault(i.number, []).append((i.code, i.message))
@@ -197,4 +244,5 @@ def write_sheet(
     writer.writerow(SHEET_HEADER)
     for p in sorted(snapshot["papers"], key=lambda p: p["number"]):
         number = p["number"]
-        writer.writerow(sheet_row(p, found.get(number, []), *cuts, (off_area or {}).get(number)))
+        why, mine = (off_area or {}).get(number), (preferences or {}).get(number)
+        writer.writerow(sheet_row(p, found.get(number, []), *cuts, why, mine))

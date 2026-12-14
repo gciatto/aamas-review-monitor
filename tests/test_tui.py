@@ -338,7 +338,9 @@ def test_command_palette_and_footer_offer_each_tabs_actions(tmp_path, monkeypatc
                     if b.enabled
                 }
                 assert ("score_areas" in shown) == (tab in ("areas-tab", "scores-tab")), tab
-                assert ("mark" in shown) == (tab in ("papers", "spcs-tab", "scores-tab")), tab
+                assert ("mark" in shown) == (
+                    tab not in ("history-tab", "areas-tab", "rubrics-tab")
+                ), tab
                 assert "switch_tab" in shown and "sync" in shown
             assert {title for title, _, _ in tui.COMMANDS} <= offered
             for _, _, action in tui.COMMANDS:  # every action names a real method
@@ -1160,11 +1162,11 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             assert first[4].startswith("labelled LEARN by the AC, not GAAI; rejected for the")
             assert first[6] == "To discuss"
             assert core.areas_view()["mine"] == "GAAI"  # kept across restarts
-            best = app.query_one("#acceptance").get_column_at(6)
+            best = app.query_one("#acceptance").get_column_at(8)
             assert "LEARN" in map(str, best)  # #1, labelled outside GAAI
             table = app.query_one("#acceptance")
-            assert [str(c) for c in table.get_row_at(0)[7:]] == [" 99% AI (High)", "Mixed (Low)"]
-            assert str(table.get_row_at(1)[7]) == "—"  # #2: not in the CSV
+            assert [str(c) for c in table.get_row_at(0)[9:]] == [" 99% AI (High)", "Mixed (Low)"]
+            assert str(table.get_row_at(1)[9]) == "—"  # #2: not in the CSV
             assert "Pangram: 1 of them" in panel()
             # custom columns: some of the table's, and the review history of #1 (cached)
             from tests.test_papers import record
@@ -1189,5 +1191,16 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             app.query_one("#acceptance").focus()
             await pilot.press("o")  # best scored first: #1
             assert opened == [papers[0]["url"]]
+            # preferences: the selected paper, then the marked ones
+            await pilot.click("#prefer-weak_main")
+            assert core.preferences() == {1: "weak_main"}
+            assert str(app.query_one("#acceptance").get_row_at(0)[7]) == "weak main"
+            app.query_one("#acceptance").focus()
+            await pilot.press("asterisk")
+            await pilot.click("#prefer-reject")
+            assert core.preferences() == {1: "reject", 2: "reject", 3: "reject"}
+            assert "Rejected          3  100.0%" in panel().split("Your preferences")[1]
+            await pilot.click("#prefer-none")
+            assert core.preferences() == {}
 
     asyncio.run(scenario())
