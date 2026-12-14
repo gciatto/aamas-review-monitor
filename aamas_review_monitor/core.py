@@ -20,7 +20,7 @@ from urllib3.connectionpool import ConnectionPool
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
-from aamas_review_monitor import acceptance, documents, logger, papers
+from aamas_review_monitor import documents, logger, papers
 from aamas_review_monitor.checks import Issue, check
 from aamas_review_monitor.collector import fetch, snapshot
 from aamas_review_monitor.resources import FILE_CONFIG
@@ -281,6 +281,8 @@ def label(number: int, code: str | None) -> dict[int, str]:
 
 def pangram() -> dict[int, dict[str, tuple[str, str]]]:
     """Pangram's verdicts from every CSV in DIR_PANGRAM, by name (later files win)."""
+    from aamas_review_monitor import acceptance  # not at the top: its import chain needs core
+
     return acceptance.pangram(sorted(DIR_PANGRAM.glob("*.csv")))
 
 
