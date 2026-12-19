@@ -186,8 +186,9 @@ def sheet_row(
     """One row of the PCs' spreadsheet, by fixed rules: the AC's `preference` when given, else
     Reject when `off_area` (why the paper belongs to another area), else the SPC's
     recommendation when there is a meta-review, else the reviewers' at the cut-offs; `issues`
-    are the paper's (code, message) pairs from the checks; the AC's `note` (why they prefer
-    it) leads the concerns."""
+    are the paper's (code, message) pairs from the checks. With a `preference`, the concern is
+    the AC's `note` (why they prefer it) and the status Resolved; without, the concerns found
+    and To discuss."""
     status = paper.get("status", "active")
     if status != "active":
         done = "Desk rejected" if status == "Desk_Rejected" else "Withdrawn"
@@ -205,8 +206,7 @@ def sheet_row(
         elsewhere.append(f"reviewers' score {score(paper):.2f} gives {SHEET_LABELS[ours]}")
     if relaxed(paper):
         elsewhere.append("the PCs' relaxed rule accepts it")
-    concerns = {"AC": [f"AC: {note}"] if note else []}
-    concerns["Other"] = [off_area] if off_area else []
+    concerns = {"Other": [off_area] if off_area else []}
     if preference:
         ac = SHEET_LABELS[preferred(preference)]
     elif off_area:
@@ -225,10 +225,10 @@ def sheet_row(
         ratings = sorted(r["rating"] for r in paper["reviews"] if r["rating"] is not None)
         borderline.append(f"{ac} although the PCs' relaxed rule rejects it (ratings {ratings})")
     concerns["Borderline"] = borderline
-    issue = next((name for name, found in concerns.items() if found and name != "AC"), "None")
+    issue = next((name for name, found in concerns.items() if found), "None")
     clarify = concerns["Procedural issue"] or borderline or (off_area and elsewhere)
     # the area alone, when nothing would accept the paper, needs no discussion
-    others = any(found for name, found in concerns.items() if name not in ("AC", "Other"))
+    others = any(found for name, found in concerns.items() if name != "Other")
     actions = ["Chase SPC for the meta-review"] if meta == NONE else []
     actions += [SHEET_ACTIONS[c] for c, _ in issues if c in SHEET_ACTIONS]
     return [
@@ -236,9 +236,9 @@ def sheet_row(
         issue,
         spc,
         ac,
-        "; ".join(m for found in concerns.values() for m in found),
+        (note or "") if preference else "; ".join(m for found in concerns.values() for m in found),
         "Written clarification" if clarify else "Information only" if others else "None",
-        "To discuss" if clarify else "Open" if meta == NONE else "Resolved",
+        "Resolved" if preference else "To discuss",
         "; ".join(dict.fromkeys(actions)),
     ]
 

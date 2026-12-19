@@ -49,7 +49,7 @@ def test_sheet_rows_follow_the_spc_else_the_reviewers():
     ]  # fmt: skip
     # no meta-review: the reviewers' weighted mean decides; 5, 6, 6 is just at the cut-off
     assert row(paper(2, ratings=(5, 6, 6))) == [
-        2, "None", "Pending", "Proceedings", "", "None", "Open", "Chase SPC for the meta-review",
+        2, "None", "Pending", "Proceedings", "", "None", "To discuss", "Chase SPC for the meta-review",
     ]  # fmt: skip
     # the SPC decides; accepted although the PCs' relaxed rule rejects it
     _, issue, spc, ac, concern, discussion, status, _ = row(
@@ -103,7 +103,7 @@ def test_off_area_papers_are_rejected_and_discussed_only_when_otherwise_accepted
     )
     # nothing would accept it: the area noted, no discussion
     assert row(paper(2, ratings=(3, 3, 4), meta=meta("Reject", "Reject")))[1:] == [
-        "Other", "Reject", "Reject", why, "None", "Resolved", "",
+        "Other", "Reject", "Reject", why, "None", "To discuss", "",
     ]  # fmt: skip
 
 
@@ -130,12 +130,11 @@ def test_the_acs_preference_decides_and_weak_or_disputed_ones_are_borderline(cap
     p = paper(1, ratings=(7, 7, 7), meta=meta("Accept"))
     row = lambda pref, why=None: acceptance.sheet_row(p, [], 17 / 3, 5, why, pref)  # noqa: E731
     assert row("main")[1:4] == ["None", "Proceedings", "Proceedings"]
-    assert row("weak_findings")[3:5] == [
-        "Findings", "AC prefers Findings, SPC Proceedings; AC's preference for Findings is weak",
-    ]  # fmt: skip
+    assert row("weak_findings")[1] == "Borderline"
     assert row("main", "labelled LEARN by the AC, not GAAI")[3] == "Proceedings"  # not the area
     noted = acceptance.sheet_row(p, [], 17 / 3, 5, None, "main", "strong rebuttal")
-    assert noted[1] == "None" and noted[4] == "AC: strong rebuttal" and noted[5] == "None"
+    assert noted[1] == "None" and noted[4] == "strong rebuttal" and noted[6] == "Resolved"
+    assert row("weak_findings")[3:5] == ["Findings", ""]  # no note: no concern
     cli.main(["prefer", "weak_main", "1", "2"])
     cli.main(["prefer", "none", "2"])
     assert core.preferences() == {1: "weak_main"}
