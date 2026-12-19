@@ -117,6 +117,19 @@ COMMANDS = [
     ("Switch tab", "Papers, SPCs, History, Areas, Reviews, Rubrics, Acceptance  [t]", "switch_tab"),
     ("Legend", "What each check verifies, with the current thresholds  [l]", "legend"),
 ]  # fmt: skip
+# Your preference, by key: 1-5 in acceptance.PREFERENCES's order, 0 removes it
+PREFERENCE_KEYS = {
+    **{str(i): c for i, c in enumerate(acceptance.PREFERENCES, 1)},
+    "0": "none",
+}
+COMMANDS += [
+    (
+        f"Prefer {c.replace('_', ' ')}" if c != "none" else "Remove your preference",
+        f"For the marked papers, else the selected one (Acceptance tab)  [{key}]",
+        f"prefer('{c}')",
+    )
+    for key, c in PREFERENCE_KEYS.items()
+]
 
 
 # Actions that work on the main screen's tabs, so only while it is on screen
@@ -133,7 +146,7 @@ TAB_ACTIONS = {
     "areas-tab": {"score_areas", "hide_areas", "label_area", "confirm_area", "open"},
     "scores-tab": {"score_areas", "mark", "comment", "open"},
     "rubrics-tab": {"save_rubric", "revert_rubric"},
-    "acceptance-tab": {"export_sheet", "open", "mark", "mark_all"},
+    "acceptance-tab": {"export_sheet", "open", "mark", "mark_all", "prefer"},
 }  # fmt: skip
 EVERYWHERE = TABLE_ACTIONS - set().union(*TAB_ACTIONS.values())  # sync, legend, tab, reload
 # What the action menu offers, per tab
@@ -204,6 +217,7 @@ class Monitor(App):
         Binding("c", "comment", "Comment", show=False),
         Binding("e", "email", "Email", show=False),
         Binding("r", "reload", "Reload", show=False),
+        *(Binding(k, f"prefer('{c}')", c, show=False) for k, c in PREFERENCE_KEYS.items()),
     ]
 
     def __init__(
@@ -226,6 +240,7 @@ class Monitor(App):
         self.pangram: dict[
             int, dict[str, tuple[str, str, float | None]]
         ] = {}  # the PCs' Pangram verdicts
+        self.agents: dict[int, int] = {}  # "agent" occurrences per downloaded paper
         self.rubrics: dict[str, dict] = {}  # as saved
         self.rubric_drafts: dict[str, str] = {}  # unsaved edits, by code
         self.rubric_code: str | None = None  # the one in the editor
@@ -305,13 +320,15 @@ class Monitor(App):
                             yield Static("Your area", classes="accept-label")
                             yield Select([], prompt="none", id="accept-area")
                         with Horizontal(id="accept-prefs"):
-                            yield Static("Yours (marked, else selected)", classes="accept-label")
-                            for choice in (*acceptance.PREFERENCES, "none"):
-                                name = choice.replace("_", " ")
+                            yield Static("Yours:", classes="accept-label")
+                            for key, choice in PREFERENCE_KEYS.items():
+                                name = f"{key} {choice.replace('_', ' ')}"
                                 yield Button(name, id=f"prefer-{choice}", compact=True)
-                            yield Button("note…", id="note", compact=True)
+                            yield Button("note… (enter)", id="note", compact=True)
                         yield DataTable(id="acceptance", cursor_type="row", zebra_stripes=True)
-                    yield VerticalScroll(Static(id="accept-summary"), id="accept-panel")
+                    with VerticalScroll(id="accept-panel"):
+                        yield Static(id="accept-note")
+                        yield Static(id="accept-summary")
         yield Footer(compact=True)
 
     DEFAULT_CSS = (
@@ -327,7 +344,9 @@ class Monitor(App):
         " #accept-left { width: 3fr; } #accept-panel { width: 2fr; padding: 0 1; }"
         " #accept-cuts { height: auto; } #accept-cuts Input { width: 12; }"
         " #accept-cuts Select { width: 18; }"
-        " #accept-prefs { height: auto; }"
+        # the table takes the height left, so its horizontal scrollbar stays in view
+        " #acceptance { height: 1fr; } #accept-prefs { height: auto; overflow-x: auto; }"
+        " #accept-note { margin-bottom: 1; }"
         " #accept-prefs Button { width: auto; min-width: 0; margin: 1 0 0 1; }"
         " .accept-label { width: auto; padding: 1 1 0 2; }"
         " #rubric-editor { height: 1fr; } #rubric-note { height: auto; max-height: 10; padding: 0 1; }"
@@ -360,7 +379,7 @@ class Monitor(App):
         self.accept_mark_column = accepting.add_column("", width=1)
         accepting.add_columns(
             "#", "Score", "Ratings (confidence)", "Findings", "Reviewers", "Meta-review",
-            "Yours", "Best area", "Pangram paper", "Pangram abstract", "Note",
+            "Yours", "Best area", "Agent", "Pangram paper", "Pangram abstract", "Note",
         )  # fmt: skip
         self.query_one("#rubrics", DataTable).add_columns(
             "Code", "Copy", "Topics", "Exemplars", "Rules", "Area"
@@ -377,6 +396,12 @@ class Monitor(App):
     def action_reload(self) -> None:
         state = core.current(self.config)
         self.pangram = core.pangram()
+        # ponytail: pdftotext on each PDF not yet extracted, at every reload; a worker if slow
+        self.agents = {
+            r["number"]: n
+            for r in core.records()
+            if (n := papers.agent_count(r, self.config, core.DIR_PAPERS)) is not None
+        }
         self.latest, self.inspected, self.ignored = state.latest, state.inspected, state.ignored
         self.papers = state.latest["papers"] if state.latest else []
         if state.latest is None:
@@ -823,6 +848,7 @@ class Monitor(App):
         the AC's), then the rates, also with the papers outside the AC's area rejected, the
         papers where they differ, and how many papers each cut-off would take."""
         table, panel = self.query_one("#acceptance", DataTable), Text()
+        kept = self.accept_row()  # the cursor stays on its paper
         table.clear()
         cuts = self.cuts()
         if self.latest is None or cuts is None:
@@ -857,6 +883,15 @@ class Monitor(App):
             shown = ("" if share is None else f"{share:3.0f}% ") + f"{prediction} ({confidence})"
             return Text(shown, colors.get(prediction, ""))
 
+        top = max((self.agents.get(p["number"], 0) for p in papers), default=0) or 1
+
+        def agent(number: int) -> Text:
+            if number not in self.agents:
+                return Text("—", GRAY)
+            count = self.agents[number]
+            # padded: sorting the column as text orders it by the count
+            return Text(f"{count:5d} ({100 * count / top:3.0f} %)")
+
         outcomes = []
         for p in papers:
             label, result = self.labels.get(p["number"]), (self.area_results or {}).get(p["number"])
@@ -881,11 +916,15 @@ class Monitor(App):
                 names[meta],
                 yours(p["number"]),
                 Text(best, "bold red") if p["number"] in off_area else best,
+                agent(p["number"]),
                 detected(p["number"], "full_paper"),
                 detected(p["number"], "abstract"),
-                self.ac_notes.get(p["number"], ""),
+                textwrap.shorten(self.ac_notes.get(p["number"], ""), 40, placeholder="…"),
                 key=str(p["number"]),
             )
+        if kept is not None and str(kept) in table.rows:
+            table.move_cursor(row=table.get_row_index(str(kept)))
+        self.show_accept_note()
         total = len(papers)
         panel.append(f"{total} active papers (withdrawn and desk rejected left out)\n", "bold")
         panel.append(f"Main track from {cuts[0]:g}, Findings from {cuts[1]:g}\n")
@@ -976,6 +1015,7 @@ class Monitor(App):
             writer.writerow(columns)
             for row in table.ordered_rows:
                 cells = dict(zip(labels, map(str, table.get_row(row.key))))
+                cells["Note"] = self.ac_notes.get(int(row.key.value or 0), "")  # not shortened
                 record = None
                 if chosen & set(papers.EXTRAS):
                     try:
@@ -1145,15 +1185,42 @@ class Monitor(App):
             mark = MARK if int(key.value or 0) in self.accept_marked else ""
             table.update_cell(key, self.accept_mark_column, mark)
 
+    @on(DataTable.RowHighlighted, "#acceptance")
+    @mounted
+    def show_accept_note(self) -> None:
+        """The selected paper's preference and whole note, above the summary."""
+        number = self.accept_row()
+        text = Text()
+        if number is not None:
+            text.append(f"#{number}  ", "bold")
+            choice = self.preferences.get(number)
+            text.append(f"yours: {choice.replace('_', ' ') if choice else '—'}\n", "bold")
+            text.append(
+                self.ac_notes.get(number) or "No note", "" if number in self.ac_notes else GRAY
+            )
+            text.append(
+                "\nenter or note… edits the note of the marked papers, else this one", "dim"
+            )
+        self.query_one("#accept-note", Static).update(text)
+
+    @on(DataTable.RowSelected, "#acceptance")
+    def accept_selected(self) -> None:
+        if numbers := self.accept_numbers():
+            self.edit_note(numbers)
+
     @on(Button.Pressed, "#accept-prefs Button")
-    def prefer(self, event: Button.Pressed) -> None:
+    def pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "note":
+            if numbers := self.accept_numbers():
+                self.edit_note(numbers)
+            return
+        self.action_prefer((event.button.id or "").removeprefix("prefer-"))
+
+    def action_prefer(self, choice: str) -> None:
+        """Sets your preference ("none": removes it) for the marked papers, else the selected."""
         numbers = self.accept_numbers()
         if not numbers:
             return
-        if event.button.id == "note":
-            self.edit_note(numbers)
-            return
-        choice = (event.button.id or "").removeprefix("prefer-")
         self.preferences = core.prefer(numbers, None if choice == "none" else choice)
         self.fill_acceptance()
         what = "no preference" if choice == "none" else choice.replace("_", " ")

@@ -346,13 +346,17 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   desk-rejected ones left out), the papers where the two ways differ, and how many papers score
   at least each cut-off, by half points. Arithmetic on your snapshot only: no decisions suggested.
   **Your preferences** (`main`, `weak main`, `findings`, `weak findings`, `reject`): the buttons
-  above the table set one for the marked papers (`space`, `*`), else the selected one (`none`
-  removes it), as does the `prefer` command; kept in `preferences.json`. *note…* edits your
-  note on them, why you prefer that outcome (empty removes it; kept in `notes.json`), shown in
-  the *Note* column and leading the spreadsheet's *Main concern* as "AC: ...". The *Yours* column
+  above the table, or keys `1`-`5`, set one for the marked papers (`space`, `*`), else the
+  selected one (`none`, `0`, removes it), as does the `prefer` command; kept in `preferences.json`. *note…* edits your
+  note on them, why you prefer that outcome (empty removes it; kept in `notes.json`), as does
+  `enter` on a row. The selected paper's whole note shows above the summary, the *Note* column
+  shows its start (exports carry it whole), and it is the spreadsheet's *Main concern*. The
+  *Yours* column
   shows them and the summary counts them (weak ones as their outcome). In the spreadsheet your
-  preference sets the AC recommendation, over the area and the rules below; a weak one, or one
-  other than the SPC's, goes to *Borderline*.
+  preference sets the AC recommendation (main and weak main as Proceedings, Findings and weak
+  Findings as Findings, reject as Reject), over the area and the rules below; a weak one, or one
+  other than the SPC's, goes to *Borderline*. With a preference, the main concern is your note
+  and the status *Resolved*; without, the concerns below and *To discuss*.
   Cut-offs take decimals (scores compare as shown, to two decimals: the default 5.67 takes
   ratings 5, 6, 6). `z` asks for a format. *The PCs' AC spreadsheet* writes
   `sheet-MAIN-FINDINGS.csv` in the data folder, one per pair of cut-offs: columns E-K of the PCs' AC spreadsheet, every paper by number, by fixed rules.
@@ -364,8 +368,8 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   reviewers differ, or the paper is accepted although the PCs' relaxed rule, at most one 5 and
   all else 6 or more, rejects it). Main concern: every such message. Discussion: *Written
   clarification* for procedural or borderline cases (status *To discuss*), *Information only*
-  for other issues; never *Meeting*, which is yours to pick. Status: *Open* while the
-  meta-review is pending, else *Resolved*; withdrawn and desk-rejected papers get their
+  for other issues; never *Meeting*, which is yours to pick. Status: *Resolved* with your
+  preference, else *To discuss*; withdrawn and desk-rejected papers get their
   administrative status. Ignored issues are left out. Pick **your area** above the table
   (kept in `areas-view.json` across restarts; `acceptance_area`, e.g. `"GAAI"`, until you pick
   one): the table's *Best area* column shows each paper's (your label, else its best share),
@@ -373,10 +377,13 @@ decision; the scores stay in your terminal and are never part of snapshots or ch
   spreadsheet, papers better suited to another area, by your
   label or else by their best area in the Areas tab's scores (cached ones load when you open
   the tab), get Issue *Other*, AC *Reject*, and the reason (each area with a larger share
-  than yours, and yours, in percent). They go to *Written clarification* / *To discuss* only when something else would
+  than yours, and yours, in percent). They go to *Written clarification* only when something else would
   accept them (the SPC, your cut-offs, or the PCs' relaxed rule), and the concern says which.
   Papers without area scores or a label are left as they are: label the misplaced ones (`b`)
   to override the scores. The file is then `sheet-MAIN-FINDINGS-AREA.csv`.
+  The **Agent** column counts "agent" and "agents" (also in "multi-agent", case ignored) in
+  each paper's title, abstract and text, as `count (P %)`, P being its share of the highest
+  count among the active papers; "—" while the PDF is not downloaded (Papers tab: `p`).
   **Pangram** columns show the PCs' generated-text verdicts (AI share in percent, prediction and confidence) for
   each paper's full text and abstract: put their CSV export of Pangram's results (columns
   `base_paper_id`, `document_type`, `prediction`, `confidence`, optionally `ai_percent`) in the data folder's `pangram/`
@@ -437,6 +444,7 @@ which likewise offers the current tab's actions:
 | `b` / `y` | Label the selected paper's area: pick it (best first, with shares) / confirm its best area (Areas tab) |
 | `ctrl+s` / `ctrl+r` | Save the edited rubric and show what it changed / drop the unsaved edits (Rubrics tab) |
 | `z` | Export the Acceptance tab as CSV: the PCs' AC spreadsheet columns at the typed cut-offs, or the columns you pick, with title, abstract, authors, review history and paper text on offer |
+| `1`-`5` / `0` | Set your preference (main, weak main, findings, weak findings, reject) for the marked papers, else the selected one / remove it (Acceptance tab) |
 | `t` | Switch between the Papers, SPCs, History, Areas, Reviews, Rubrics and Acceptance tabs |
 | `s` | Sync with OpenReview |
 | `l` | Legend of all checks; type to filter them, Esc closes |

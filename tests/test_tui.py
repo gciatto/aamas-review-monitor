@@ -1165,8 +1165,9 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             best = app.query_one("#acceptance").get_column_at(8)
             assert "LEARN" in map(str, best)  # #1, labelled outside GAAI
             table = app.query_one("#acceptance")
-            assert [str(c) for c in table.get_row_at(0)[9:11]] == [" 99% AI (High)", "Mixed (Low)"]
-            assert str(table.get_row_at(1)[9]) == "—"  # #2: not in the CSV
+            assert [str(c) for c in table.get_row_at(0)[10:12]] == [" 99% AI (High)", "Mixed (Low)"]
+            assert str(table.get_row_at(1)[10]) == "—"  # #2: not in the CSV
+            assert str(table.get_row_at(0)[9]) == "—"  # no PDF: no "agent" count
             assert "Pangram: 1 of them" in panel()
             # custom columns: some of the table's, and the review history of #1 (cached)
             from tests.test_papers import record
@@ -1202,16 +1203,24 @@ def test_acceptance_tab_simulates_both_scenarios_at_the_typed_cut_offs(tmp_path,
             assert "Rejected          3  100.0%" in panel().split("Your preferences")[1]
             await pilot.click("#prefer-none")
             assert core.preferences() == {}
+            app.query_one("#acceptance").focus()
+            await pilot.press("2")  # by key: weak main, for the marked papers
+            assert core.preferences() == {1: "weak_main", 2: "weak_main", 3: "weak_main"}
+            await pilot.press("0")
+            assert core.preferences() == {}
             # a note on the marked papers, then edited on one of them
             await pilot.click("#note")
             await until(pilot, lambda: isinstance(app.screen, tui.NoteForm))
             app.screen.query_one("#note-text").text = "too narrow"
             await pilot.click("#note-save")
             assert core.notes() == {1: "too narrow", 2: "too narrow", 3: "too narrow"}
-            assert str(app.query_one("#acceptance").get_row_at(0)[11]) == "too narrow"
+            assert str(app.query_one("#acceptance").get_row_at(0)[12]) == "too narrow"
+            assert "too narrow" in str(app.query_one("#accept-note", Static).render())
+            accepting = app.query_one("#acceptance")
+            assert accepting.region.bottom <= app.screen.region.bottom  # its scrollbar in view
             app.query_one("#acceptance").focus()
             await pilot.press("asterisk")  # clears the marks: the selected paper only
-            await pilot.click("#note")
+            await pilot.press("enter")
             await until(pilot, lambda: isinstance(app.screen, tui.NoteForm))
             assert app.screen.query_one("#note-text").text == "too narrow"
             app.screen.query_one("#note-text").text = ""

@@ -57,6 +57,14 @@ def test_review_history_is_chronological_and_never_names_people(tmp_path):
     assert papers.extra(rec, "Title", CONFIG, tmp_path) == "A Paper"
     assert papers.extra(rec, "Authors", CONFIG, tmp_path) == ""  # hidden from SACs
     assert papers.extra(rec, "Paper text", CONFIG, tmp_path) == ""  # PDF not downloaded
+    assert papers.agent_count(rec, CONFIG, tmp_path) is None
+    pdf = papers.attachment(rec, CONFIG["field_pdf"], tmp_path)
+    assert pdf
+    pdf.parent.mkdir(parents=True, exist_ok=True)
+    pdf.write_bytes(b"%PDF")
+    rec["content"]["abstract"] = {"value": "Multi-agent systems"}
+    pdf.with_name(pdf.name + ".pages.txt").write_text("Agents and agentic AGENT\freagent")
+    assert papers.agent_count(rec, CONFIG, tmp_path) == 3  # not "agentic", not "reagent"
 
 
 def test_email_late_reviewers_through_paper_invitation():

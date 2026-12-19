@@ -138,6 +138,19 @@ def extra(record: dict, column: str, config: dict, directory: Path) -> str:
     return ", ".join(map(str, value)) if isinstance(value, list) else str(value or "")
 
 
+def agent_count(record: dict, config: dict, directory: Path) -> int | None:
+    """How often "agent" or "agents" (also in "multi-agent") occurs in the title, abstract and
+    text; None while the PDF is not downloaded or its text cannot be extracted."""
+    try:
+        text = extra(record, "Paper text", config, directory)
+    except (OSError, subprocess.CalledProcessError):  # xpdf missing, broken PDF
+        return None
+    if not text:
+        return None
+    parts = [extra(record, c, config, directory) for c in ("Title", "Abstract")]
+    return len(re.findall(r"\bagents?\b", "\n".join([*parts, text]), re.IGNORECASE))
+
+
 def attachment(record: dict, field: str, directory: Path) -> Path | None:
     """Where the current version of an attachment is cached; None if the paper has none."""
     value = record["content"].get(field, {}).get("value")
